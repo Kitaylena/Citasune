@@ -304,5 +304,25 @@
   "special": [
     "port"
   ]
+ },
+ {
+  "id": 1034,
+  "name": "There is No Game",
+  "cover": "/assets/gameicons/1034.png",
+  "url": "/games/thereisnogameorigin.html",
+  "author": "Draw Me A Pixel",
+  "authorLink": "https://drawmeapixel.com",
+  "special": []
+ },
+ {
+  "id": 1035,
+  "name": "The Binding of Isaac: Rebirth",
+  "cover": "/assets/gameicons/1035.png",
+  "url": "/games/isaac.html",
+  "author": "Nicalis",
+  "authorLink": "https://store.nicalis.com/",
+  "special": [
+    "port"
+  ]
  }
 ]
