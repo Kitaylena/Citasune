@@ -1,0 +1,56 @@
+name: single-file
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: singlefile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build single file
+        run: pnpm run build:singlefile
+
+      - name: Verify single file
+        run: pnpm run verify:singlefile
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: citasune-singlefile
+          path: |
+            dist/Citasune.html
+            dist/build-report.json
+          retention-days: 30
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Citasune.html
+            dist/build-report.json

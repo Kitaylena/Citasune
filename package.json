@@ -1,0 +1,17 @@
+{
+  "name": "citasune",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Citasune static site + single-file build tooling",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:singlefile": "node tools/singlefile/build.mjs",
+    "build:singlefile:full": "node tools/singlefile/build.mjs",
+    "build:singlefile:lite": "node tools/singlefile/build.mjs --lite",
+    "verify:singlefile": "node tools/singlefile/verify.mjs",
+    "check:singlefile": "pnpm run build:singlefile && pnpm run verify:singlefile"
+  }
+}
