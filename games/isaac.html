@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-<base href="https://cdn.jsdelivr.net/gh/ajtabjs/wl-ports2@8574b123920d345e8edcafd49348527ec638a7da/boi-rebirth/">
-	<meta charset="utf-8">
+<meta charset="utf-8">
+<base href="https://cdn.jsdelivr.net/gh/ajtabjs/wl-ports2@052cecedecfbc743f4151dca3b18ecb7e5d23573/boi-rebirth/">
 <title>The Binding of Isaac: Rebirth (YASR)</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -61,8 +61,11 @@
   // leaves getComputedStyle() at 960x540, so the game keeps its own window size.
   function fit() {
     const w = canvas.getAttribute('width') | 0 || 960, h = canvas.getAttribute('height') | 0 || 540;
-    const sx = innerWidth / w;
-    const sy = fillMode ? innerHeight / h : Math.min(sx, innerHeight / h);
+    // "fill" stretches each axis to the window; otherwise scale both axes by the same
+    // factor so the guest keeps its native aspect and the leftover space stays black.
+    const fx = innerWidth / w, fy = innerHeight / h;
+    const s = Math.min(fx, fy);
+    const sx = fillMode ? fx : s, sy = fillMode ? fy : s;
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
     canvas.style.transform = 'translate(-50%, -50%) scale(' + sx + ', ' + sy + ')';
@@ -290,8 +293,14 @@
     canvas,
     isaacPresents: 0, // incremented by win_gl_present (rt/win/gl_web.c) on every D3D11 Present
     preRun: [() => {
-      if (new URLSearchParams(location.search).has('gltrace'))
+      const params = new URLSearchParams(location.search);
+      if (params.has('gltrace'))
         ENV.YASR_GL_TRACE = '1';
+      // ?env=NAME=VALUE,NAME2=VALUE2 sets guest environment variables (debug traces, etc.).
+      for (const kv of (params.get('env') || '').split(',').filter(Boolean)) {
+        const i = kv.indexOf('=');
+        if (i > 0) ENV[kv.slice(0, i)] = kv.slice(i + 1);
+      }
     }],
     print: (t) => {
       isaacOut(t, console.log);
@@ -429,7 +438,7 @@
     const totalParts = wasmParts.length + dataParts.length;
     let doneParts = 0;
     let finished = false;
-    const cacheName = 'isaac-split-ccce2b596d';
+    const cacheName = 'isaac-split-38bd4456c9';
     const cacheAvailable = typeof caches !== 'undefined';
     if (cacheAvailable) {
       caches.keys().then((keys) => Promise.all(
