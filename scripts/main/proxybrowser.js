@@ -185,7 +185,10 @@
         "wss://math.renmin.site/cdn-cgi/p/",
         "wss://math.sealiee.click/cdn-cgi/p/",
         "wss://math.sealiee.shop/cdn-cgi/p/",
-        "wss://math.vacte.org/cdn-cgi/p/"
+        "wss://math.vacte.org/cdn-cgi/p/",
+        "ws://78.154.103.8:17416/",
+        "ws://78.154.103.36:14622/",
+        "ws://78.154.103.12:17429/"
   ];
 
   // proxywarm.js holds the configured wisp server (settings value, else the

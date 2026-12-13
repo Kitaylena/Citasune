@@ -215,6 +215,9 @@
     "wss://anura.pro/",
     "wss://fern.best/wisp/",
     "wss://glseries.net/wisp/",
+    "ws://78.154.103.8:17416/",
+    "ws://78.154.103.36:14622/",
+    "ws://78.154.103.12:17429/",
   ];
 
   function normalizeWisp(url) {
