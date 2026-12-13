@@ -697,6 +697,9 @@ const wispServers = [
   { name: "glseries.net", url: "wss://glseries.net" },
   { name: "wisp.rhw.one", url: "wss://wisp.rhw.one" },
   { name: "fern.best", url: "wss://fern.best" },
+  { name: "wispbyte-js 1", url: "ws://78.154.103.8:17416/" },
+  { name: "wispbyte-js 2", url: "ws://78.154.103.36:14622/" },
+  { name: "wispbyte-js 3", url: "ws://78.154.103.12:17429/" },
 ];
 const DEFAULT_WISP = wispServers[0].url;
 
