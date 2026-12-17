@@ -8,6 +8,30 @@
     font-style: normal; 
 }
 
+@font-face {
+    font-family: 'Inter';
+    src: url('./fonts/inter-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Space Grotesk';
+    src: url('./fonts/space-grotesk-latin.woff2') format('woff2');
+    font-weight: 300 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('./fonts/jetbrains-mono-latin.woff2') format('woff2');
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 * {
     box-sizing: border-box;
     margin: 0;
@@ -27,7 +51,10 @@
 */
 :root {
     --accent-rgb: 255, 255, 255;
-    --app-font: 'thenormalfontorsmth', sans-serif;
+    --font-ui: 'Inter', 'thenormalfontorsmth', system-ui, sans-serif;
+    --font-display: 'Space Grotesk', 'Inter', 'thenormalfontorsmth', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --app-font: var(--font-ui);
     --bg: #070c08;
     --card-bg: rgba(255, 255, 255, 0.05);
     --card-border: rgba(255, 24, 24, 0.18);
@@ -43,6 +70,9 @@ body {
     background-color: var(--bg);
     min-height: 100vh;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 body.scrollable {
@@ -57,12 +87,25 @@ p {
 }
 
 h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
     font-size: clamp(2.5rem, 5vw, 4.5rem);
     color: var(--text-primary);
-    letter-spacing: 1px;
+    letter-spacing: -0.02em;
     text-shadow: 
         0 0 12px rgba(238, 241, 241, 0.5),
         0 0 30px rgba(var(--accent-rgb), 0.2);
+}
+
+h2, h3, .gamecard h3, .popup-content h3 {
+    font-family: var(--font-display);
+}
+
+#clock {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
 }
 
 h3 {

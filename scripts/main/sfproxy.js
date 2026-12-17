@@ -19,6 +19,7 @@
   if (!views || !tabsEl) return;
 
   var DEFAULT_SEARCH = "https://duckduckgo.com/?q=%s";
+  var bookmarks = window.CSBookmarks || null;
   var seq = 0;
   var tabs = [];
   var activeId = null;
@@ -257,6 +258,7 @@
 
   function setAddr(url) {
     if (addr && document.activeElement !== addr) addr.value = url || "";
+    syncBookmarks();
   }
 
   function updateMeta(tab) {
@@ -284,6 +286,7 @@
       tab.favicon.src = icon;
       tab.favicon.style.display = "";
     }
+    syncBookmarks();
   }
 
   function recordHistory(tab, url) {
@@ -883,6 +886,26 @@
         button: document.getElementById("sj-inspect"),
       })
     : null;
+
+  if (bookmarks && bookmarks.attach) {
+    bookmarks.attach({
+      getUrl: function () {
+        var t = activeTab();
+        return t ? t.url || "" : "";
+      },
+      getTitle: function () {
+        var t = activeTab();
+        return t ? t.title || "" : "";
+      },
+      navigate: function (url) { navigate(url); },
+      openTab: function (url) { createTab(url); },
+    });
+  }
+
+  function syncBookmarks() {
+    if (!bookmarks || !bookmarks.refresh) return;
+    try { bookmarks.refresh(); } catch (e) {}
+  }
 
   function back() {
     var t = activeTab();
