@@ -211,6 +211,9 @@
       sync: "/vendor/net.sync.js",
       wasm: "/vendor/net.data.wasm",
     },
+    flags: {
+      interceptDownloads: true,
+    },
     codec: (function(){
       var key = 0x63;
       return {
@@ -240,6 +243,65 @@
   });
 
   var conn = new CS$voKEE8zue8cdMi9JW.CS$kuxwJuVFjyCFWwiV("/vendor/mux.worker.js");
+
+  function downloadFilename(dl) {
+    var name = "";
+    if (dl && dl.filename) {
+      name = String(dl.filename);
+      try { name = decodeURIComponent(name); } catch (e) {}
+    }
+    if (!name && dl && dl.url) {
+      try {
+        var parts = new URL(dl.url).pathname.split("/").filter(Boolean);
+        name = decodeURIComponent(parts[parts.length - 1] || "");
+      } catch (e) {}
+    }
+    name = String(name || "download")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .replace(/[\\/:*?"<>|]/g, "_")
+      .trim();
+    return name || "download";
+  }
+
+  function saveBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename || "download";
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
+  // Scramjet intercepts attachment/binary navigations in the service worker
+  // and forwards the body here so the browser gets a real file download
+  // instead of trying to render a raw proxied response inside the iframe.
+  scramjet.addEventListener("download", function (event) {
+    var dl = event && event.download;
+    if (!dl) return;
+    var type = dl.type || "application/octet-stream";
+    var body = dl.body;
+    var ready;
+    if (body && typeof body.getReader === "function") {
+      ready = new Response(body).arrayBuffer().then(function (buf) {
+        return new Blob([buf], { type: type });
+      });
+    } else if (body && typeof body.arrayBuffer === "function") {
+      ready = body.arrayBuffer().then(function (buf) {
+        return new Blob([buf], { type: type });
+      });
+    } else {
+      ready = Promise.resolve(new Blob([body || new Uint8Array(0)], { type: type }));
+    }
+    ready.then(function (blob) {
+      saveBlob(blob, downloadFilename(dl));
+    }).catch(function (error) {
+      console.error("[proxy] download failed:", error);
+    });
+  });
 
   function useWisp(url) {
     // libcurl-transport rejects a wisp url with stray whitespace or without a
