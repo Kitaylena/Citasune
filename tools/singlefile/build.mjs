@@ -440,6 +440,12 @@ function collectStaticCore() {
     warnings.push("tools/singlefile/data/zones.json is missing; games list will be local only");
   }
 
+  // loaded lazily by the element inspector's Eruda mode; must be part of the
+  // core bundle so single-file builds can fetch and inject it into a page.
+  if (exists("/vendor/eruda.min.js")) {
+    add("/vendor/eruda.min.js", read("/vendor/eruda.min.js"), MIME[".js"]);
+  }
+
   // libcurl.js ships its wasm inline as a data uri, so the module is enough.
   // Export the low-level API too: the bundled client constructs its session
   // before the wasm has finished loading unless the caller waits on load_wasm.

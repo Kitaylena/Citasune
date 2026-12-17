@@ -878,6 +878,7 @@
           return t ? t.url : "";
         },
         navigate: function (url) { navigate(url); },
+        openTab: function (url) { createTab(url); },
         viewSource: toggleViewSource,
         button: document.getElementById("sj-inspect"),
       })
