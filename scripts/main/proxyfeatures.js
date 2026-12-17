@@ -197,66 +197,117 @@
 
   // ---- element inspector ---------------------------------------------------
 
+  var erudaSrcPromise = null;
+
+  function loadErudaSource() {
+    if (!erudaSrcPromise) {
+      erudaSrcPromise = fetch("/vendor/eruda.min.js", { credentials: "same-origin" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.text();
+        })
+        .then(function (text) {
+          if (!text || text.length < 1000) throw new Error("Eruda source is empty.");
+          return text;
+        })
+        .catch(function (err) {
+          erudaSrcPromise = null;
+          throw err;
+        });
+    }
+    return erudaSrcPromise;
+  }
+
   function injectInspectorStyle() {
     if (document.getElementById("cs-inspector-style")) return;
     var style = document.createElement("style");
     style.id = "cs-inspector-style";
     style.textContent = [
-      "#cs-inspector{position:absolute;top:0;right:0;bottom:0;width:min(460px,94%);z-index:10010;display:flex;flex-direction:column;background:#14161a;color:#d8dde3;border-left:1px solid #2b2f36;box-shadow:-8px 0 24px rgba(0,0,0,.45);font:12px/1.45 system-ui,sans-serif;text-align:left;overflow:hidden}",
+      "#cs-inspector{position:absolute;top:0;right:0;bottom:0;width:min(520px,96%);z-index:10010;display:flex;flex-direction:column;background:#202124;color:#e8eaed;border-left:1px solid #3c4043;box-shadow:-10px 0 28px rgba(0,0,0,.5);font:12px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:left;overflow:hidden}",
       "#cs-inspector[hidden]{display:none!important}",
-      "#cs-inspector .cs-i-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 8px;background:#1b1e23;border-bottom:1px solid #2b2f36}",
-      "#cs-inspector .cs-i-title{font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#f0c36b}",
-      "#cs-inspector .cs-i-actions{margin-left:auto;display:flex;align-items:center;gap:4px}",
-      "#cs-inspector .cs-btn{background:#262a30;color:#dfe4ea;border:1px solid #3b4048;border-radius:5px;padding:3px 7px;font:11px system-ui,sans-serif;line-height:1.4;cursor:pointer}",
-      "#cs-inspector .cs-btn:hover{background:#323840}",
-      "#cs-inspector .cs-btn.cs-active{background:rgba(240,195,107,.2);border-color:#f0c36b;color:#ffe1a8}",
-      "#cs-inspector .cs-tree{flex:0 0 38%;min-height:90px;overflow:auto;padding:4px 0;background:#101216;border-bottom:1px solid #2b2f36;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
-      "#cs-inspector .cs-tree-empty{padding:8px 10px;color:#7a828d;font:italic 12px system-ui,sans-serif}",
-      "#cs-inspector .cs-tree-row{display:flex;align-items:center;gap:2px;padding:1px 8px 1px 0;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none}",
-      "#cs-inspector .cs-tree-row:hover{background:#1c2026}",
-      "#cs-inspector .cs-tree-row.cs-selected{background:#263547}",
-      "#cs-inspector .cs-toggle{flex:0 0 13px;width:13px;text-align:center;color:#7a828d;font-size:10px}",
+      "#cs-inspector *{box-sizing:border-box}",
+      "#cs-inspector .cs-i-head{flex:0 0 auto;display:flex;align-items:center;gap:2px;height:34px;padding:0 6px;background:#292a2d;border-bottom:1px solid #3c4043}",
+      "#cs-inspector .cs-i-brand{display:flex;align-items:center;gap:7px;padding:0 8px;color:#e8eaed;font-weight:500;font-size:12px;white-space:nowrap;letter-spacing:.01em}",
+      "#cs-inspector .cs-i-brand .cs-dot{width:8px;height:8px;border-radius:2px;background:#8ab4f8;box-shadow:0 0 0 1px rgba(138,180,248,.35)}",
+      "#cs-inspector .cs-i-actions{margin-left:auto;display:flex;align-items:center;gap:2px}",
+      "#cs-inspector .cs-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#9aa0a6;cursor:pointer;font:12px system-ui,sans-serif}",
+      "#cs-inspector .cs-icon-btn:hover{background:#3c4043;color:#e8eaed}",
+      "#cs-inspector .cs-icon-btn.cs-active{background:#1a73e8;color:#fff}",
+      "#cs-inspector .cs-icon-btn svg{display:block;width:15px;height:15px}",
+      "#cs-inspector .cs-btn{display:inline-flex;align-items:center;gap:5px;height:24px;margin-right:4px;padding:0 8px;border:1px solid #5f6368;border-radius:4px;background:transparent;color:#e8eaed;font:11px system-ui,sans-serif;line-height:1;cursor:pointer;white-space:nowrap}",
+      "#cs-inspector .cs-btn:hover{background:#3c4043}",
+      "#cs-inspector .cs-btn.cs-active{background:#1a73e8;border-color:#1a73e8;color:#fff}",
+      "#cs-inspector .cs-tree-tools{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 8px;background:#202124;border-bottom:1px solid #2b2c2f}",
+      "#cs-inspector .cs-tree-filter{flex:1 1 auto;height:24px;background:#292a2d;color:#e8eaed;border:1px solid #3c4043;border-radius:4px;padding:0 8px;font:11px system-ui,sans-serif;outline:none}",
+      "#cs-inspector .cs-tree-filter::placeholder{color:#80868b}",
+      "#cs-inspector .cs-tree-filter:focus{border-color:#8ab4f8}",
+      "#cs-inspector .cs-tree{flex:0 0 40%;min-height:90px;overflow:auto;padding:3px 0;background:#202124;border-bottom:1px solid #3c4043;font:12px/20px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
+      "#cs-inspector .cs-tree-empty{padding:8px 10px;color:#9aa0a6;font:italic 12px system-ui,sans-serif}",
+      "#cs-inspector .cs-tree-row{display:flex;align-items:center;gap:1px;height:20px;padding-right:8px;white-space:nowrap;cursor:default;user-select:none;-webkit-user-select:none}",
+      "#cs-inspector .cs-tree-row:hover{background:#35363a}",
+      "#cs-inspector .cs-tree-row.cs-selected{background:#0b57d0;color:#fff}",
+      "#cs-inspector .cs-toggle{flex:0 0 14px;width:14px;text-align:center;color:#9aa0a6;font-size:10px;cursor:pointer}",
+      "#cs-inspector .cs-tree-row.cs-selected .cs-toggle{color:#d2e3fc}",
       "#cs-inspector .cs-tree-tag{color:#7cc4ff}",
       "#cs-inspector .cs-tree-id{color:#f0c36b}",
       "#cs-inspector .cs-tree-cls{color:#b5e08c}",
-      "#cs-inspector .cs-crumbs{flex:0 0 auto;display:flex;align-items:center;gap:2px;padding:4px 8px;border-bottom:1px solid #2b2f36;background:#121419;overflow-x:auto;white-space:nowrap;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:24px}",
-      "#cs-inspector .cs-crumb-btn{background:none;border:0;padding:1px 3px;color:#9cc4ee;cursor:pointer;font:inherit;border-radius:3px}",
-      "#cs-inspector .cs-crumb-btn:hover{background:#232830}",
-      "#cs-inspector .cs-crumb-sep{color:#5c636d}",
-      "#cs-inspector .cs-crumb-empty{color:#7a828d;font:italic 11px system-ui,sans-serif}",
-      "#cs-inspector .cs-tabs{flex:0 0 auto;display:flex;gap:2px;padding:4px 6px 0;background:#181b20;border-bottom:1px solid #2b2f36}",
-      "#cs-inspector .cs-tabs button{background:transparent;border:1px solid transparent;border-bottom:0;border-radius:4px 4px 0 0;padding:4px 9px;color:#8f98a3;font:11px system-ui,sans-serif;cursor:pointer}",
-      "#cs-inspector .cs-tabs button:hover{color:#dfe4ea}",
-      "#cs-inspector .cs-tabs button.active{background:#14161a;border-color:#2b2f36;color:#fff}",
-      "#cs-inspector .cs-panes{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}",
+      "#cs-inspector .cs-tree-row.cs-selected .cs-tree-tag,#cs-inspector .cs-tree-row.cs-selected .cs-tree-id,#cs-inspector .cs-tree-row.cs-selected .cs-tree-cls{color:#fff}",
+      "#cs-inspector .cs-crumbs{flex:0 0 auto;display:flex;align-items:center;gap:1px;min-height:24px;padding:3px 8px;background:#292a2d;border-bottom:1px solid #3c4043;overflow-x:auto;white-space:nowrap;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
+      "#cs-inspector .cs-crumb-btn{background:none;border:0;padding:1px 4px;color:#8ab4f8;cursor:pointer;font:inherit;border-radius:3px}",
+      "#cs-inspector .cs-crumb-btn:hover{background:#3c4043;color:#fff}",
+      "#cs-inspector .cs-crumb-sep{color:#5f6368}",
+      "#cs-inspector .cs-crumb-empty{color:#9aa0a6;font:italic 11px system-ui,sans-serif}",
+      "#cs-inspector .cs-tabs{flex:0 0 auto;display:flex;align-items:stretch;height:30px;padding:0 6px;background:#292a2d;border-bottom:1px solid #3c4043}",
+      "#cs-inspector .cs-tabs button{position:relative;background:transparent;border:0;padding:0 10px;color:#9aa0a6;font:12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}",
+      "#cs-inspector .cs-tabs button:hover{color:#e8eaed}",
+      "#cs-inspector .cs-tabs button.active{color:#8ab4f8}",
+      "#cs-inspector .cs-tabs button.active::after{content:'';position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:2px 2px 0 0;background:#8ab4f8}",
+      "#cs-inspector .cs-panes{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#202124}",
       "#cs-inspector .cs-pane{flex:1 1 auto;min-height:0;overflow:auto}",
       "#cs-inspector .cs-pane[hidden]{display:none!important}",
-      "#cs-inspector .cs-sel-info{padding:6px 9px;border-bottom:1px solid #23272d;color:#aeb6c0;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}",
+      "#cs-inspector .cs-sel-info{padding:6px 10px;border-bottom:1px solid #2b2c2f;color:#9aa0a6;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}",
       "#cs-inspector .cs-sel-info strong{color:#f0c36b;font-weight:600}",
-      "#cs-inspector .cs-html{margin:0;padding:8px 10px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;color:#d8dde3}",
-      "#cs-inspector .cs-html-comment{color:#6f7782;font-style:italic}",
+      "#cs-inspector .cs-html{margin:0;padding:8px 10px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;color:#e8eaed}",
+      "#cs-inspector .cs-html-comment{color:#80868b;font-style:italic}",
       "#cs-inspector .cs-html-tag{color:#7cc4ff}",
       "#cs-inspector .cs-html-attr{color:#f0c36b}",
       "#cs-inspector .cs-html-val{color:#b5e08c}",
-      "#cs-inspector .cs-style-tools{position:sticky;top:0;z-index:1;padding:6px 8px;background:#14161a;border-bottom:1px solid #23272d}",
-      "#cs-inspector .cs-style-filter{width:100%;background:#0f1114;color:#dfe4ea;border:1px solid #323741;border-radius:5px;padding:4px 7px;font:11px system-ui,sans-serif;outline:none}",
-      "#cs-inspector .cs-style-filter:focus{border-color:#5a6574}",
-      "#cs-inspector .cs-styles{padding:4px 0}",
-      "#cs-inspector .cs-style-row{display:flex;gap:8px;align-items:baseline;padding:1px 9px;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
-      "#cs-inspector .cs-style-row:hover{background:#1a1e24}",
-      "#cs-inspector .cs-style-name{flex:0 0 44%;color:#9cc4ee;word-break:break-word}",
-      "#cs-inspector .cs-style-val{flex:1 1 auto;color:#d8dde3;word-break:break-word;display:flex;align-items:baseline;gap:5px}",
-      "#cs-inspector .cs-swatch{flex:0 0 10px;width:10px;height:10px;border:1px solid #4a505a;border-radius:2px;display:inline-block}",
+      "#cs-inspector .cs-style-tools{position:sticky;top:0;z-index:1;padding:6px 8px;background:#202124;border-bottom:1px solid #2b2c2f}",
+      "#cs-inspector .cs-style-filter{width:100%;height:24px;background:#292a2d;color:#e8eaed;border:1px solid #3c4043;border-radius:4px;padding:0 8px;font:11px system-ui,sans-serif;outline:none}",
+      "#cs-inspector .cs-style-filter::placeholder{color:#80868b}",
+      "#cs-inspector .cs-style-filter:focus{border-color:#8ab4f8}",
+      "#cs-inspector .cs-styles{padding:4px 0 10px}",
+      "#cs-inspector .cs-style-row{display:flex;gap:8px;align-items:baseline;padding:1px 10px;font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
+      "#cs-inspector .cs-style-row:hover{background:#292a2d}",
+      "#cs-inspector .cs-style-name{flex:0 0 42%;color:#9cdcfe;word-break:break-word}",
+      "#cs-inspector .cs-style-val{flex:1 1 auto;color:#e8eaed;word-break:break-word;display:flex;align-items:baseline;gap:5px}",
+      "#cs-inspector .cs-swatch{flex:0 0 10px;width:10px;height:10px;border:1px solid #5f6368;border-radius:2px;display:inline-block}",
       "#cs-inspector .cs-attrs{width:100%;border-collapse:collapse;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
-      "#cs-inspector .cs-attrs td{padding:4px 9px;border-bottom:1px solid #20242a;vertical-align:top;word-break:break-all}",
+      "#cs-inspector .cs-attrs td{padding:4px 10px;border-bottom:1px solid #2b2c2f;vertical-align:top;word-break:break-all}",
       "#cs-inspector .cs-attrs td:first-child{color:#f0c36b;white-space:nowrap;width:1%}",
       "#cs-inspector .cs-attrs td:last-child{color:#b5e08c}",
-      "#cs-inspector .cs-pane-empty{padding:10px;color:#7a828d;font:italic 12px system-ui,sans-serif}",
+      "#cs-inspector .cs-pane-empty{padding:10px;color:#9aa0a6;font:italic 12px system-ui,sans-serif}",
+      "#cs-inspector .cs-box{display:flex;flex-direction:column;gap:8px;padding:10px}",
+      "#cs-inspector .cs-box-model{width:100%;max-width:340px;margin:0 auto}",
+      "#cs-inspector .cs-bm{display:grid;grid-template-columns:minmax(28px,1fr) minmax(0,auto) minmax(28px,1fr);grid-template-rows:auto auto auto;gap:2px 4px;padding:5px 6px;border:1px solid;border-radius:3px;text-align:center;font:10px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#e8eaed}",
+      "#cs-inspector .cs-bm-margin{background:rgba(246,178,107,.16);border-color:rgba(246,178,107,.55)}",
+      "#cs-inspector .cs-bm-border{background:rgba(255,229,153,.14);border-color:rgba(255,229,153,.5)}",
+      "#cs-inspector .cs-bm-padding{background:rgba(147,196,125,.14);border-color:rgba(147,196,125,.5)}",
+      "#cs-inspector .cs-bm-content{display:flex;align-items:center;justify-content:center;min-width:74px;min-height:40px;background:rgba(111,168,220,.18);border-color:rgba(111,168,220,.65);font-weight:600}",
+      "#cs-inspector .cs-bm-top{grid-column:2;grid-row:1}",
+      "#cs-inspector .cs-bm-bottom{grid-column:2;grid-row:3}",
+      "#cs-inspector .cs-bm-left{grid-column:1;grid-row:2;align-self:center;justify-self:end}",
+      "#cs-inspector .cs-bm-right{grid-column:3;grid-row:2;align-self:center;justify-self:start}",
+      "#cs-inspector .cs-bm-inner{grid-column:2;grid-row:2;min-width:0}",
+      "#cs-inspector .cs-bm-caption{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;color:#9aa0a6;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
+      "#cs-inspector .cs-status{flex:0 0 auto;display:flex;align-items:center;gap:8px;height:22px;padding:0 8px;background:#292a2d;border-top:1px solid #3c4043;color:#9aa0a6;font:11px system-ui,sans-serif;white-space:nowrap;overflow:hidden}",
+      "#cs-inspector .cs-status-left{overflow:hidden;text-overflow:ellipsis;min-width:0}",
+      "#cs-inspector .cs-status-right{margin-left:auto;color:#80868b;flex:0 0 auto}",
       "#cs-insp-hl{position:fixed;z-index:10001;display:none;pointer-events:none;box-sizing:border-box;border:2px solid #f0c36b;background:rgba(240,195,107,.16);border-radius:1px}",
-      "#cs-insp-hl.cs-pick{border-color:#7cc4ff;background:rgba(124,196,255,.16)}",
+      "#cs-insp-hl.cs-pick{border-color:#8ab4f8;background:rgba(138,180,248,.16)}",
       "#cs-insp-shield{position:fixed;z-index:10000;display:none;cursor:crosshair;background:rgba(0,0,0,.01)}",
-      "#cs-insp-hl-label{position:fixed;z-index:10002;display:none;pointer-events:none;max-width:min(420px,80vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px;border-radius:4px;border:1px solid #3b4048;background:#14161a;color:#e6ebf1;font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;box-shadow:0 2px 8px rgba(0,0,0,.4)}",
-      "#sj-inspect.cs-active{background:rgba(240,195,107,.18)!important;border-color:rgba(240,195,107,.55)!important}",
+      "#cs-insp-hl-label{position:fixed;z-index:10002;display:none;pointer-events:none;max-width:min(420px,80vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px;border-radius:4px;border:1px solid #3c4043;background:#292a2d;color:#e8eaed;font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;box-shadow:0 2px 8px rgba(0,0,0,.45)}",
+      "#sj-inspect.cs-active{background:rgba(138,180,248,.18)!important;border-color:rgba(138,180,248,.65)!important;color:#8ab4f8!important}",
     ].join("\n");
     (document.head || document.documentElement).appendChild(style);
   }
@@ -282,23 +333,33 @@
       hl: null,
       label: null,
       treeEl: null,
+      treeFilterEl: null,
       crumbsEl: null,
       htmlInfoEl: null,
       htmlEl: null,
       stylesEl: null,
       styleFilterEl: null,
+      boxEl: null,
       attrsEl: null,
       tabsEl: null,
       panesEl: null,
       pickBtn: null,
+      erudaBtn: null,
+      statusLeftEl: null,
       open: false,
       picking: false,
       selected: null,
       treeDoc: null,
       expanded: null,
-      tab: "html",
+      tab: "styles",
+      treeFilter: "",
+      filterKeep: null,
       styleFilter: "",
       stylesCache: null,
+      statusMsg: "",
+      erudaMode: false,
+      erudaToken: 0,
+      erudaDocs: typeof WeakSet === "function" ? new WeakSet() : null,
       activeIframe: null,
       hoverHit: null,
       raf: 0,
@@ -313,38 +374,59 @@
       panel.hidden = true;
       panel.innerHTML = [
         '<div class="cs-i-head">',
-        '  <span class="cs-i-title">Inspect</span>',
+        '  <button type="button" class="cs-icon-btn" data-act="pick" title="Select an element in the page to inspect it (Ctrl+Shift+C)" aria-label="Select element">',
+        '    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3l5.5 17 2.4-6.6L19.5 11z"/><path d="M13 14l6 6"/></svg>',
+        "  </button>",
+        '  <span class="cs-i-brand"><span class="cs-dot"></span>Elements</span>',
         '  <div class="cs-i-actions">',
-        '    <button type="button" class="cs-btn" data-act="pick" title="Select an element (Ctrl+Shift+C)">Select</button>',
-        '    <button type="button" class="cs-btn" data-act="source" title="View page source (Ctrl+U)">Source</button>',
-        '    <button type="button" class="cs-btn" data-act="refresh" title="Refresh">&#8635;</button>',
-        '    <button type="button" class="cs-btn" data-act="close" title="Close (Esc)">&#10005;</button>',
+        '    <button type="button" class="cs-btn" data-act="eruda" title="Open Eruda devtools inside the page" aria-pressed="false">Eruda</button>',
+        '    <button type="button" class="cs-icon-btn" data-act="source" title="View page source (Ctrl+U)" aria-label="View page source">',
+        '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 6l-5 6 5 6"/><path d="M16 6l5 6-5 6"/></svg>',
+        "    </button>",
+        '    <button type="button" class="cs-icon-btn" data-act="refresh" title="Refresh inspected page" aria-label="Refresh">',
+        '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>',
+        "    </button>",
+        '    <button type="button" class="cs-icon-btn" data-act="close" title="Close inspector (Esc)" aria-label="Close inspector">',
+        '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
+        "    </button>",
         "  </div>",
+        "</div>",
+        '<div class="cs-tree-tools">',
+        '  <input type="text" class="cs-tree-filter" placeholder="Filter by tag, id, or class" spellcheck="false" autocomplete="off" aria-label="Filter DOM tree">',
         "</div>",
         '<div class="cs-tree" role="tree"></div>',
         '<div class="cs-crumbs"></div>',
-        '<div class="cs-tabs">',
-        '  <button type="button" data-tab="html" class="active">HTML</button>',
-        '  <button type="button" data-tab="styles">Styles</button>',
-        '  <button type="button" data-tab="attrs">Attributes</button>',
+        '<div class="cs-tabs" role="tablist">',
+        '  <button type="button" role="tab" data-tab="html">HTML</button>',
+        '  <button type="button" role="tab" data-tab="styles" class="active" aria-selected="true">Styles</button>',
+        '  <button type="button" role="tab" data-tab="box">Box Model</button>',
+        '  <button type="button" role="tab" data-tab="attrs">Attributes</button>',
         "</div>",
         '<div class="cs-panes">',
-        '  <div class="cs-pane" data-pane="html">',
+        '  <div class="cs-pane" data-pane="html" hidden>',
         '    <div class="cs-sel-info"></div>',
         '    <pre class="cs-html"></pre>',
         "  </div>",
-        '  <div class="cs-pane" data-pane="styles" hidden>',
-        '    <div class="cs-style-tools"><input type="text" class="cs-style-filter" placeholder="Filter styles" spellcheck="false" autocomplete="off"></div>',
+        '  <div class="cs-pane" data-pane="styles">',
+        '    <div class="cs-style-tools"><input type="text" class="cs-style-filter" placeholder="Filter computed styles" spellcheck="false" autocomplete="off"></div>',
         '    <div class="cs-styles"></div>',
+        "  </div>",
+        '  <div class="cs-pane" data-pane="box" hidden>',
+        '    <div class="cs-box"></div>',
         "  </div>",
         '  <div class="cs-pane" data-pane="attrs" hidden>',
         '    <table class="cs-attrs"></table>',
         "  </div>",
         "</div>",
+        '<div class="cs-status">',
+        '  <span class="cs-status-left"></span>',
+        '  <span class="cs-status-right">F12 close \u00b7 Ctrl+Shift+C inspect</span>',
+        "</div>",
       ].join("\n");
       (document.getElementById("sj-views") || document.body).appendChild(panel);
       state.panel = panel;
       state.treeEl = panel.querySelector(".cs-tree");
+      state.treeFilterEl = panel.querySelector(".cs-tree-filter");
       state.crumbsEl = panel.querySelector(".cs-crumbs");
       state.tabsEl = panel.querySelector(".cs-tabs");
       state.panesEl = panel.querySelector(".cs-panes");
@@ -352,8 +434,11 @@
       state.htmlEl = panel.querySelector(".cs-html");
       state.stylesEl = panel.querySelector(".cs-styles");
       state.styleFilterEl = panel.querySelector(".cs-style-filter");
+      state.boxEl = panel.querySelector(".cs-box");
       state.attrsEl = panel.querySelector(".cs-attrs");
       state.pickBtn = panel.querySelector('[data-act="pick"]');
+      state.erudaBtn = panel.querySelector('[data-act="eruda"]');
+      state.statusLeftEl = panel.querySelector(".cs-status-left");
 
       var shield = document.createElement("div");
       shield.id = "cs-insp-shield";
@@ -377,6 +462,8 @@
         if (act === "pick") {
           if (state.picking) stopPick();
           else startPick();
+        } else if (act === "eruda") {
+          startEruda();
         } else if (act === "source") {
           openSource();
         } else if (act === "refresh") {
@@ -392,6 +479,11 @@
         setTab(btn.getAttribute("data-tab"));
       });
 
+      state.treeFilterEl.addEventListener("input", function () {
+        state.treeFilter = state.treeFilterEl.value || "";
+        renderTree();
+      });
+
       state.treeEl.addEventListener("click", function (e) {
         var row = e.target && e.target.closest ? e.target.closest(".cs-tree-row") : null;
         if (!row || !row._csEl) return;
@@ -400,6 +492,12 @@
           return;
         }
         selectElement(row._csEl);
+      });
+
+      state.treeEl.addEventListener("dblclick", function (e) {
+        var row = e.target && e.target.closest ? e.target.closest(".cs-tree-row") : null;
+        if (!row || !row._csEl) return;
+        toggleExpand(row._csEl);
       });
 
       state.crumbsEl.addEventListener("click", function (e) {
@@ -420,6 +518,203 @@
         e.preventDefault();
         if (state.picking) stopPick();
       });
+    }
+
+    function updateChrome() {
+      var active = !!state.open;
+      if (opts.button) {
+        opts.button.classList.toggle("cs-active", active);
+        opts.button.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      if (state.pickBtn) state.pickBtn.classList.toggle("cs-active", !!state.picking);
+      if (state.erudaBtn) {
+        state.erudaBtn.classList.toggle("cs-active", !!(state.open && state.erudaMode));
+        state.erudaBtn.setAttribute("aria-pressed", state.open && state.erudaMode ? "true" : "false");
+      }
+    }
+
+    function renderStatus() {
+      if (!state.statusLeftEl) return;
+      var text = state.statusMsg;
+      if (!text) {
+        if (state.selected && state.selected.ownerDocument && state.selected.isConnected !== false) {
+          text = describeElement(state.selected);
+        } else if (state.selected) {
+          text = "Element is no longer in the document.";
+        } else {
+          text = "No element selected";
+        }
+      }
+      state.statusLeftEl.textContent = text;
+    }
+
+    function setStatus(text) {
+      state.statusMsg = text || "";
+      renderStatus();
+    }
+
+    function frameContext(frame) {
+      if (!frame) return null;
+      try {
+        var doc = frame.contentDocument;
+        var win = frame.contentWindow;
+        if (!doc || !win) return null;
+        return { doc: doc, win: win };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function initEruda(win) {
+      if (!win || !win.eruda || typeof win.eruda.init !== "function") return false;
+      try {
+        if (!win.eruda._isInit) win.eruda.init({ useShadowDom: true });
+      } catch (e) {
+        return false;
+      }
+      try {
+        win.eruda.show();
+      } catch (e) {}
+      return !!win.eruda._isInit;
+    }
+
+    function injectErudaInto(doc, win, source) {
+      return new Promise(function (resolve, reject) {
+        if (initEruda(win)) {
+          resolve();
+          return;
+        }
+        function scriptDone() {
+          if (initEruda(win)) {
+            resolve();
+            return true;
+          }
+          return false;
+        }
+        var head = doc && (doc.head || doc.documentElement);
+        if (!head) {
+          reject(new Error("No document to attach Eruda to."));
+          return;
+        }
+        try {
+          var script = doc.createElement("script");
+          script.setAttribute("data-cs-eruda", "1");
+          script.textContent = source;
+          head.appendChild(script);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          if (scriptDone()) return;
+        } catch (e) {}
+        var blobUrl = null;
+        try {
+          blobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+          var script2 = doc.createElement("script");
+          script2.src = blobUrl;
+          script2.onload = function () {
+            if (blobUrl) {
+              try { URL.revokeObjectURL(blobUrl); } catch (e) {}
+            }
+            if (scriptDone()) resolve();
+            else reject(new Error("Eruda could not start in this page."));
+          };
+          script2.onerror = function () {
+            if (blobUrl) {
+              try { URL.revokeObjectURL(blobUrl); } catch (e) {}
+            }
+            reject(new Error("Eruda couldn't be injected (the page may block scripts with CSP)."));
+          };
+          head.appendChild(script2);
+        } catch (e) {
+          if (blobUrl) {
+            try { URL.revokeObjectURL(blobUrl); } catch (e2) {}
+          }
+          reject(new Error("Eruda couldn't be injected (the page may block scripts with CSP)."));
+        }
+      });
+    }
+
+    function tearDownErudaInFrame(frame) {
+      var ctx = frameContext(frame);
+      if (!ctx) return;
+      try {
+        if (ctx.win.eruda && ctx.win.eruda._isInit) ctx.win.eruda.destroy();
+      } catch (e) {}
+      if (state.erudaDocs) state.erudaDocs.delete(ctx.doc);
+    }
+
+    function teardownEruda() {
+      tearDownErudaInFrame(getIframe());
+    }
+
+    function enableErudaForActive() {
+      if (!state.open || !state.erudaMode) return;
+      var frame = getIframe();
+      var ctx = frameContext(frame);
+      if (!ctx) {
+        setStatus("No page to inspect.");
+        return;
+      }
+      var token = (state.erudaToken = (state.erudaToken || 0) + 1);
+      if (state.erudaDocs && state.erudaDocs.has(ctx.doc) && initEruda(ctx.win)) {
+        setStatus("Eruda active \u00b7 F12 back to Elements");
+        return;
+      }
+      setStatus("Loading Eruda\u2026");
+      loadErudaSource().then(function (source) {
+        if (token !== state.erudaToken || !state.open || !state.erudaMode || getIframe() !== frame) return;
+        var c = frameContext(frame);
+        if (!c) return;
+        return injectErudaInto(c.doc, c.win, source).then(function () {
+          if (token !== state.erudaToken) return;
+          if (state.erudaDocs) state.erudaDocs.add(c.doc);
+          if (c.win.eruda) {
+            try { c.win.eruda.show(); } catch (e) {}
+          }
+          setStatus("Eruda active \u00b7 F12 back to Elements");
+        });
+      }).catch(function (err) {
+        if (token !== state.erudaToken) return;
+        var msg = String((err && err.message) || err || "Eruda failed to load.");
+        state.erudaMode = false;
+        if (state.panel) state.panel.hidden = false;
+        updateChrome();
+        renderDetails();
+        setStatus(msg);
+      });
+    }
+
+    function startEruda() {
+      ensureUI();
+      var frame = getIframe();
+      if (!frame || !frameContext(frame)) {
+        setStatus("No page to inspect.");
+        return;
+      }
+      if (state.picking) stopPick();
+      state.erudaMode = true;
+      state.open = true;
+      state.statusMsg = "";
+      if (state.panel) state.panel.hidden = true;
+      hideBox();
+      updateChrome();
+      enableErudaForActive();
+    }
+
+    function switchToElements() {
+      ensureUI();
+      state.erudaToken = (state.erudaToken || 0) + 1;
+      teardownEruda();
+      state.erudaMode = false;
+      state.open = true;
+      state.statusMsg = "";
+      if (state.panel) state.panel.hidden = false;
+      updateChrome();
+      syncDoc();
+      renderTree();
+      renderCrumbs();
+      renderDetails();
+      setTab(state.tab);
+      if (state.picking) updateShield();
+      updatePersistentHighlight();
     }
 
     function getIframe() {
@@ -466,6 +761,23 @@
       if (doc && doc.body) state.expanded.add(doc.body);
     }
 
+    function computeFilterKeep(doc, filter) {
+      var keep = new Set();
+      if (!doc || !filter) return null;
+      var all;
+      try { all = doc.querySelectorAll("*"); } catch (e) { return null; }
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i];
+        if (describeElement(el).toLowerCase().indexOf(filter) === -1) continue;
+        var node = el;
+        while (node && node.nodeType === 1) {
+          keep.add(node);
+          node = node.parentElement;
+        }
+      }
+      return keep;
+    }
+
     function renderTree() {
       if (!state.treeEl) return;
       var doc = getDoc();
@@ -479,14 +791,24 @@
         return;
       }
       ensureExpanded(doc);
+      var filter = (state.treeFilter || "").trim().toLowerCase();
+      state.filterKeep = filter ? computeFilterKeep(doc, filter) : null;
       var scroll = state.treeEl.scrollTop;
       var frag = document.createDocumentFragment();
       buildTreeRows(doc.documentElement, 0, frag);
-      state.treeEl.appendChild(frag);
+      if (!frag.childNodes.length) {
+        var none = document.createElement("div");
+        none.className = "cs-tree-empty";
+        none.textContent = "No elements match this filter.";
+        state.treeEl.appendChild(none);
+      } else {
+        state.treeEl.appendChild(frag);
+      }
       state.treeEl.scrollTop = scroll;
     }
 
     function buildTreeRows(el, depth, parent) {
+      if (state.filterKeep && !state.filterKeep.has(el)) return;
       var row = document.createElement("div");
       row.className = "cs-tree-row" + (state.selected === el ? " cs-selected" : "");
       row.style.paddingLeft = depth * 12 + 4 + "px";
@@ -494,6 +816,14 @@
       state.rowMap.set(el, row);
       var childCount = el.children ? el.children.length : 0;
       var expanded = !!(state.expanded && state.expanded.has(el));
+      if (state.filterKeep && childCount) {
+        for (var k = 0; k < el.children.length; k++) {
+          if (state.filterKeep.has(el.children[k])) {
+            expanded = true;
+            break;
+          }
+        }
+      }
       var toggle = document.createElement("span");
       toggle.className = "cs-toggle";
       toggle.textContent = childCount ? (expanded ? "\u25be" : "\u25b8") : " ";
@@ -601,8 +931,94 @@
       pane.appendChild(div);
     }
 
+    function renderBoxModel(el) {
+      if (!state.boxEl) return;
+      state.boxEl.textContent = "";
+      if (!el || !el.ownerDocument || el.isConnected === false) {
+        appendEmpty(state.boxEl, "Select an element to inspect its box model.");
+        return;
+      }
+      var view = el.ownerDocument.defaultView || window;
+      var cs;
+      try {
+        cs = view.getComputedStyle(el);
+      } catch (e) {
+        appendEmpty(state.boxEl, "Box model is unavailable for this element.");
+        return;
+      }
+      function num(prop) {
+        var v = parseFloat(cs.getPropertyValue(prop));
+        return isNaN(v) ? 0 : v;
+      }
+      var bl = num("border-left-width"), br = num("border-right-width");
+      var bt = num("border-top-width"), bb = num("border-bottom-width");
+      var pl = num("padding-left"), pr = num("padding-right");
+      var pt = num("padding-top"), pb = num("padding-bottom");
+      var ml = num("margin-left"), mr = num("margin-right");
+      var mt = num("margin-top"), mb = num("margin-bottom");
+      var rect;
+      try { rect = el.getBoundingClientRect(); } catch (e) { rect = { width: 0, height: 0 }; }
+      var cw = Math.max(0, rect.width - bl - br - pl - pr);
+      var ch = Math.max(0, rect.height - bt - bb - pt - pb);
+
+      function round(v) { return String(Math.round(v)); }
+      function edge(box, kind, side, value) {
+        var span = document.createElement("span");
+        span.className = "cs-bm-" + side;
+        span.textContent = round(value);
+        box.appendChild(span);
+      }
+      function box(kind, top, right, bottom, left, inner) {
+        var wrap = document.createElement("div");
+        wrap.className = "cs-bm cs-bm-" + kind;
+        wrap.title = kind + " \u00b7 top " + round(top) + " right " + round(right) +
+          " bottom " + round(bottom) + " left " + round(left);
+        edge(wrap, kind, "top", top);
+        edge(wrap, kind, "right", right);
+        edge(wrap, kind, "bottom", bottom);
+        edge(wrap, kind, "left", left);
+        if (inner) {
+          inner.className += " cs-bm-inner";
+          wrap.appendChild(inner);
+        }
+        return wrap;
+      }
+
+      var content = document.createElement("div");
+      content.className = "cs-bm cs-bm-content";
+      var size = document.createElement("span");
+      size.textContent = Math.round(cw) + " \u00d7 " + Math.round(ch);
+      content.appendChild(size);
+
+      var padding = box("padding", pt, pr, pb, pl, content);
+      var border = box("border", bt, br, bb, bl, padding);
+      var margin = box("margin", mt, mr, mb, ml, border);
+
+      var model = document.createElement("div");
+      model.className = "cs-box-model";
+      model.appendChild(margin);
+
+      var caption = document.createElement("div");
+      caption.className = "cs-bm-caption";
+      var bits = [
+        ["content", Math.round(cw) + " \u00d7 " + Math.round(ch)],
+        ["padding", round(pt) + " " + round(pr) + " " + round(pb) + " " + round(pl)],
+        ["border", round(bt) + " " + round(br) + " " + round(bb) + " " + round(bl)],
+        ["margin", round(mt) + " " + round(mr) + " " + round(mb) + " " + round(ml)],
+      ];
+      for (var i = 0; i < bits.length; i++) {
+        var bit = document.createElement("span");
+        bit.textContent = bits[i][0] + ": " + bits[i][1];
+        caption.appendChild(bit);
+      }
+
+      state.boxEl.appendChild(model);
+      state.boxEl.appendChild(caption);
+    }
+
     function renderDetails() {
       if (!state.panel) return;
+      state.statusMsg = "";
       var el = state.selected;
       if (!el || !el.ownerDocument || el.isConnected === false) {
         state.htmlInfoEl.textContent = "";
@@ -611,6 +1027,7 @@
         state.stylesCache = null;
         state.stylesEl.textContent = "";
         appendEmpty(state.stylesEl, msg);
+        renderBoxModel(null);
         state.attrsEl.textContent = "";
         var tr = document.createElement("tr");
         var td = document.createElement("td");
@@ -619,6 +1036,7 @@
         td.textContent = msg;
         tr.appendChild(td);
         state.attrsEl.appendChild(tr);
+        renderStatus();
         return;
       }
 
@@ -655,6 +1073,8 @@
       state.stylesCache = list;
       renderStyleList();
 
+      renderBoxModel(el);
+
       state.attrsEl.textContent = "";
       var attrs = el.attributes || [];
       if (!attrs.length) {
@@ -677,6 +1097,7 @@
           state.attrsEl.appendChild(row);
         }
       }
+      renderStatus();
     }
 
     function isColorValue(value) {
@@ -731,7 +1152,9 @@
       if (!state.tabsEl) return;
       var buttons = state.tabsEl.querySelectorAll("button[data-tab]");
       for (var i = 0; i < buttons.length; i++) {
-        buttons[i].classList.toggle("active", buttons[i].getAttribute("data-tab") === name);
+        var on = buttons[i].getAttribute("data-tab") === name;
+        buttons[i].classList.toggle("active", on);
+        buttons[i].setAttribute("aria-selected", on ? "true" : "false");
       }
       var panes = state.panesEl.querySelectorAll(".cs-pane");
       for (var j = 0; j < panes.length; j++) {
@@ -813,7 +1236,7 @@
 
     function updatePersistentHighlight() {
       if (state.picking) return;
-      if (!state.open || !state.selected || state.selected.isConnected === false) {
+      if (!state.open || state.erudaMode || !state.selected || state.selected.isConnected === false) {
         hideBox();
         return;
       }
@@ -966,7 +1389,7 @@
       state.hoverHit = null;
       hideBox();
       updateShield();
-      if (state.pickBtn) state.pickBtn.classList.add("cs-active");
+      updateChrome();
     }
 
     function stopPick() {
@@ -974,8 +1397,8 @@
       state.hoverHit = null;
       if (state.shield) state.shield.style.display = "none";
       if (state.label) state.label.style.display = "none";
-      if (state.pickBtn) state.pickBtn.classList.remove("cs-active");
       hideBox();
+      updateChrome();
       updatePersistentHighlight();
     }
 
@@ -992,7 +1415,7 @@
         state.selected = null;
         state.stylesCache = null;
       }
-      if (state.open) {
+      if (state.open && !state.erudaMode) {
         renderTree();
         renderCrumbs();
         renderDetails();
@@ -1004,11 +1427,12 @@
     function openPanel() {
       ensureUI();
       state.open = true;
+      state.erudaMode = false;
+      state.erudaToken = (state.erudaToken || 0) + 1;
+      teardownEruda();
+      state.statusMsg = "";
       state.panel.hidden = false;
-      if (opts.button) {
-        opts.button.classList.add("cs-active");
-        opts.button.setAttribute("aria-pressed", "true");
-      }
+      updateChrome();
       syncDoc();
       renderTree();
       renderCrumbs();
@@ -1020,18 +1444,23 @@
 
     function closePanel() {
       state.open = false;
+      state.erudaMode = false;
+      state.erudaToken = (state.erudaToken || 0) + 1;
+      teardownEruda();
       if (state.panel) state.panel.hidden = true;
-      if (opts.button) {
-        opts.button.classList.remove("cs-active");
-        opts.button.setAttribute("aria-pressed", "false");
-      }
       if (state.picking) stopPick();
       hideBox();
+      updateChrome();
     }
 
     function togglePanel() {
-      if (state.open) closePanel();
-      else openPanel();
+      if (!state.open) {
+        openPanel();
+      } else if (state.erudaMode) {
+        switchToElements();
+      } else {
+        closePanel();
+      }
     }
 
     function openSource() {
@@ -1059,6 +1488,7 @@
       if (mod && e.shiftKey && key === "c") {
         e.preventDefault();
         e.stopPropagation();
+        if (state.erudaMode) switchToElements();
         if (state.picking) stopPick();
         else startPick();
         return;
@@ -1067,6 +1497,16 @@
         e.preventDefault();
         e.stopPropagation();
         openSource();
+        return;
+      }
+      if (mod && !e.shiftKey && !e.altKey && key === "f") {
+        if (!state.open || state.erudaMode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (state.treeFilterEl) {
+          state.treeFilterEl.focus();
+          if (state.treeFilterEl.select) state.treeFilterEl.select();
+        }
         return;
       }
       if (key === "escape") {
@@ -1079,9 +1519,76 @@
         if (state.open) {
           e.preventDefault();
           e.stopPropagation();
-          closePanel();
+          if (state.erudaMode) switchToElements();
+          else closePanel();
         }
       }
+    }
+
+    function resolveOpenUrl(raw, doc) {
+      if (!raw) return "";
+      var abs;
+      try {
+        var base = (doc && doc.baseURI) || window.location.href;
+        var str = String(raw).trim();
+        if (str.charAt(0) === "#") return "";
+        if (/^\/(?:net|vendor)\//i.test(str)) base = window.location.href;
+        abs = new URL(str, base).href;
+      } catch (e) {
+        return "";
+      }
+      if (typeof opts.resolveLinkUrl === "function") {
+        try {
+          var mapped = opts.resolveLinkUrl(abs);
+          if (mapped) abs = String(mapped);
+        } catch (e) {}
+      }
+      if (isViewSourceUrl(abs)) return canonicalViewSource(abs) || abs;
+      if (/^https?:/i.test(abs)) return abs;
+      return "";
+    }
+
+    function onFrameClick(e) {
+      if (!opts.openTab) return;
+      if (e.defaultPrevented) return;
+      if (typeof e.button === "number" && e.button !== 0) return;
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a) return;
+      if (a.hasAttribute("download")) return;
+      var doc = a.ownerDocument;
+      var baseTarget = "";
+      try {
+        var baseEl = doc.querySelector("base[target]");
+        if (baseEl) baseTarget = baseEl.getAttribute("target") || "";
+      } catch (err) {}
+      var target = String(a.getAttribute("target") || baseTarget || "").toLowerCase();
+      if (target !== "_blank") return;
+      var raw = a.getAttribute("data-sf-href") || a.href || a.getAttribute("href") || "";
+      if (!raw || raw.charAt(0) === "#" || /^(?:javascript|mailto|tel):/i.test(raw)) return;
+      var url = resolveOpenUrl(raw, doc);
+      if (!url) return;
+      e.preventDefault();
+      opts.openTab(url);
+    }
+
+    function patchFrameOpen(win, doc) {
+      if (!win) return;
+      try {
+        if (win.__csOpenPatched) return;
+        var nativeOpen = win.open;
+        if (typeof nativeOpen !== "function") return;
+        win.__csOpenPatched = true;
+        win.open = function (url) {
+          if (opts.openTab && url != null && String(url) !== "") {
+            var resolved = resolveOpenUrl(String(url), doc);
+            if (resolved) {
+              opts.openTab(resolved);
+              return null;
+            }
+          }
+          return nativeOpen.apply(win, arguments);
+        };
+      } catch (e) {}
     }
 
     function attachFrame(iframe) {
@@ -1103,7 +1610,9 @@
         win.addEventListener("keydown", handleKey, true);
         win.addEventListener("scroll", scheduleHighlight, true);
         win.addEventListener("resize", scheduleHighlight);
+        doc.addEventListener("click", onFrameClick, true);
       } catch (e) {}
+      patchFrameOpen(win, doc);
     }
 
     function bindFrame(iframe) {
@@ -1117,9 +1626,13 @@
         if (state.activeIframe !== iframe && getIframe() !== iframe) return;
         syncDoc();
         if (state.open) {
-          renderTree();
-          renderCrumbs();
-          renderDetails();
+          if (state.erudaMode) {
+            enableErudaForActive();
+          } else {
+            renderTree();
+            renderCrumbs();
+            renderDetails();
+          }
         }
         updatePersistentHighlight();
       });
@@ -1127,14 +1640,22 @@
     }
 
     function activateFrame(iframe) {
+      var prev = state.activeIframe;
+      if (state.open && state.erudaMode && prev && prev !== iframe) {
+        tearDownErudaInFrame(prev);
+      }
       state.activeIframe = iframe || null;
       if (state.activeIframe) attachFrame(state.activeIframe);
       syncDoc();
       if (state.open) {
-        renderTree();
-        renderCrumbs();
-        renderDetails();
-        updatePersistentHighlight();
+        if (state.erudaMode) {
+          enableErudaForActive();
+        } else {
+          renderTree();
+          renderCrumbs();
+          renderDetails();
+          updatePersistentHighlight();
+        }
       }
       if (state.picking) {
         state.hoverHit = null;
@@ -1169,6 +1690,7 @@
       activateFrame: activateFrame,
       isOpen: function () { return state.open; },
       isPicking: function () { return state.picking; },
+      isEruda: function () { return !!(state.open && state.erudaMode); },
     };
   }
 

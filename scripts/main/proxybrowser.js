@@ -544,6 +544,19 @@
           return t ? t.url : "";
         },
         navigate: function (url) { navigate(url); },
+        openTab: function (url) { newTab(url); },
+        resolveLinkUrl: function (url) {
+          try {
+            var prefix = location.origin + "/net/";
+            var abs = url;
+            if (abs.indexOf("/net/") === 0) abs = location.origin + abs;
+            if (abs.indexOf(prefix) === 0 && scramjet && typeof scramjet.decodeUrl === "function") {
+              var decoded = scramjet.decodeUrl(abs);
+              if (decoded && typeof decoded === "string") return decoded;
+            }
+          } catch (e) {}
+          return url;
+        },
         viewSource: toggleViewSource,
         button: document.getElementById("sj-inspect"),
       })
