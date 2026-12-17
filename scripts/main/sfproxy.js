@@ -9,6 +9,7 @@
 
   if (!window.__sf) return;
 
+  var F = window.CSProxyFeatures;
   var views = document.getElementById("sj-views");
   var tabsEl = document.getElementById("sj-tabs");
   var addBtn = document.getElementById("sj-newtab");
@@ -34,6 +35,10 @@
   function toUrl(q) {
     q = String(q || "").trim();
     if (!q) return "";
+    if (F && F.isViewSourceUrl(q)) {
+      var vs = F.canonicalViewSource(q);
+      if (vs) return vs;
+    }
     try {
       return new URL(q).href;
     } catch (e) {}
@@ -297,6 +302,7 @@
     var iframe = document.createElement("iframe");
     iframe.title = "proxy tab";
     views.appendChild(iframe);
+    if (inspector) inspector.bindFrame(iframe);
 
     var tabEl = document.createElement("div");
     tabEl.className = "sj-tab";
@@ -354,6 +360,7 @@
     });
     var t = activeTab();
     setAddr(t ? t.url : "");
+    if (inspector) inspector.activateFrame(t ? t.iframe : null);
   }
 
   function close(id) {
@@ -365,6 +372,7 @@
     t.iframe.remove();
     t.tabEl.remove();
     if (!tabs.length) {
+      if (inspector) inspector.activateFrame(null);
       window.__sf.navTo("/index.html");
       return;
     }
@@ -468,6 +476,13 @@
       if (!href || href.charAt(0) === "#" || /^(?:mailto|tel|javascript):/i.test(href)) return;
       try {
         var abs = new URL(href, baseUrl).href;
+        if (F && F.isViewSourceUrl(abs)) {
+          var canonical = F.canonicalViewSource(abs);
+          if (!canonical) return;
+          a.setAttribute("data-sf-href", canonical);
+          a.setAttribute("href", "#");
+          return;
+        }
         if (!/^https?:/i.test(abs)) return; // keep blob:/data: downloads native
         a.setAttribute("data-sf-href", abs);
         a.setAttribute("href", "#");
@@ -530,7 +545,7 @@
     "var NativeXHR=window.XMLHttpRequest;",
     "function SFXHR(){var self=this;this.readyState=0;this.status=0;this.statusText='';this.response='';this.responseText='';this.responseType='';this.onload=null;this.onerror=null;this.onreadystatechange=null;this._h={};this.open=function(m,u){self._m=m;self._u=u};this.setRequestHeader=function(k,v){self._h[k]=v};this.getResponseHeader=function(k){return self._rh?(self._rh[String(k).toLowerCase()]||null):null};this.getAllResponseHeaders=function(){var s='';if(self._rh)for(var k in self._rh)s+=k+': '+self._rh[k]+'\\r\\n';return s};this.send=function(body){var abs;try{abs=new URL(self._u,document.baseURI).href}catch(e){abs=self._u}if(!/^https?:/i.test(abs)){var x=new NativeXHR();x.open(self._m,self._u,true);for(var h in self._h)x.setRequestHeader(h,self._h[h]);x.onload=function(){self.status=x.status;self.statusText=x.statusText;self.response=x.response;self.responseText=x.responseText;self.readyState=4;self.onreadystatechange&&self.onreadystatechange();self.onload&&self.onload()};x.onerror=function(e){self.onerror&&self.onerror(e)};x.send(body);return}bodyBytes(body).then(function(pair){return call('pf:fetch',{url:abs,method:(self._m||'GET').toUpperCase(),headers:self._h,body:pair[0],contentType:pair[1]})}).then(function(r){self.status=r.status;self.statusText=r.statusText;self._rh={};for(var k in r.headers)self._rh[k.toLowerCase()]=r.headers[k];return r.body}).then(function(b){if(self.responseType==='arraybuffer')self.response=b;else if(self.responseType==='blob')self.response=new Blob([b]);else{self.responseText=new TextDecoder().decode(new Uint8Array(b));self.response=self.responseText}self.readyState=4;self.onreadystatechange&&self.onreadystatechange();self.onload&&self.onload()}).catch(function(e){self.status=0;self.onerror&&self.onerror(e)})}}",
     "window.XMLHttpRequest=SFXHR;",
-    "document.addEventListener('click',function(e){var el=e.target;while(el&&el.nodeType===1&&el.tagName!=='A')el=el.parentNode;if(!el||el.tagName!=='A')return;var href=el.getAttribute('data-sf-href')||el.getAttribute('href');if(!href||href.charAt(0)==='#')return;var abs;try{abs=new URL(href,document.baseURI).href}catch(x){return}if(!/^https?:/i.test(abs))return;e.preventDefault();if(el.hasAttribute('download')){parent.postMessage({__pf:1,type:'pf:download',url:abs,filename:el.getAttribute('download')||''},'*');return}if(el.target==='_blank')parent.postMessage({__pf:1,type:'pf:open',url:abs},'*');else parent.postMessage({__pf:1,type:'pf:nav',url:abs},'*')},true);",
+    "document.addEventListener('click',function(e){var el=e.target;while(el&&el.nodeType===1&&el.tagName!=='A')el=el.parentNode;if(!el||el.tagName!=='A')return;var href=el.getAttribute('data-sf-href')||el.getAttribute('href');if(!href||href.charAt(0)==='#')return;var abs;try{abs=new URL(href,document.baseURI).href}catch(x){return}if(!/^https?:/i.test(abs)&&!/^view-source:/i.test(abs))return;e.preventDefault();if(el.hasAttribute('download')){parent.postMessage({__pf:1,type:'pf:download',url:abs,filename:el.getAttribute('download')||''},'*');return}if(el.target==='_blank')parent.postMessage({__pf:1,type:'pf:open',url:abs},'*');else parent.postMessage({__pf:1,type:'pf:nav',url:abs},'*')},true);",
     "document.addEventListener('submit',function(e){var f=e.target;if(!f||f.tagName!=='FORM')return;var action=f.getAttribute('data-sf-action')||document.baseURI;var method=(f.getAttribute('data-sf-method')||'GET').toUpperCase();e.preventDefault();var fd=new FormData(f);if(method==='GET'){var u=new URL(action);fd.forEach(function(v,k){u.searchParams.append(k,v)});parent.postMessage({__pf:1,type:'pf:nav',url:u.href},'*');return}var req=new Request('',{method:'POST',body:fd,duplex:'half'});var ct=req.headers.get('content-type');req.arrayBuffer().then(function(b){parent.postMessage({__pf:1,type:'pf:form',url:action,method:method,body:b,contentType:ct},'*',[b])})},true);",
     "var nativeOpen=window.open;window.open=function(u){if(!u)return nativeOpen.apply(window,arguments);var abs;try{abs=new URL(u,document.baseURI).href}catch(e){return nativeOpen.apply(window,arguments)};if(/^https?:/i.test(abs)){parent.postMessage({__pf:1,type:'pf:open',url:abs},'*');return null}return nativeOpen.apply(window,arguments)};",
     "function hookHistory(name){var orig=history[name];history[name]=function(s,t,u){try{if(u){var abs=new URL(u,document.baseURI).href;parent.postMessage({__pf:1,type:'pf:history',url:abs},'*')}}catch(e){}return orig.apply(history,arguments)}}hookHistory('pushState');hookHistory('replaceState');",
@@ -624,15 +639,78 @@
     }
   }
 
+  function loadViewSource(tab, rawUrl) {
+    if (!F) {
+      tab.iframe.srcdoc =
+        '<!doctype html><meta charset="utf-8"><p style="padding:2rem;color:#ddd">view-source is unavailable.</p>';
+      setStatus(false);
+      return;
+    }
+    var canonical = F.canonicalViewSource(rawUrl) || rawUrl;
+    var target = F.viewSourceTarget(canonical);
+    tab.url = canonical;
+    if (tab.id === activeId) setAddr(canonical);
+    recordHistory(tab, canonical);
+    if (!target || !F.isValidHttpUrl(target)) {
+      tab.iframe.srcdoc = F.renderSourceDocument({
+        url: target || "",
+        displayUrl: canonical,
+        error: "Unsupported view-source URL.",
+      });
+      setStatus(false);
+      return;
+    }
+    setStatus(true, "viewing source…", target);
+    follow(target, { method: "GET" }).then(
+      function (r) {
+        if (tab !== activeTab() || tab.url !== canonical) return;
+        var ct = hget(r.res.headers, "content-type");
+        tab.iframe.srcdoc = F.renderSourceDocument({
+          url: target,
+          displayUrl: canonical,
+          text: F.decodeText(r.res.body, ct),
+          contentType: ct,
+          status: r.res.status,
+        });
+        setStatus(false);
+      },
+      function (err) {
+        if (tab !== activeTab() || tab.url !== canonical) return;
+        tab.iframe.srcdoc = F.renderSourceDocument({
+          url: target,
+          displayUrl: canonical,
+          error: String((err && err.message) || err),
+        });
+        setStatus(false);
+      }
+    );
+  }
+
+  function toggleViewSource() {
+    if (!F) return;
+    var tab = activeTab();
+    if (!tab || !tab.url) return;
+    if (F.isViewSourceUrl(tab.url)) {
+      var target = F.viewSourceTarget(tab.url);
+      if (target && F.isValidHttpUrl(target)) navigate(toUrl(target));
+      return;
+    }
+    if (/^https?:/i.test(tab.url)) navigate(toUrl("view-source:" + tab.url));
+  }
+
   function load(tab, url) {
+    if (F && F.isViewSourceUrl(url)) {
+      loadViewSource(tab, url);
+      return;
+    }
     setStatus(true, "connecting…", url);
     follow(url, { method: "GET" })
       .then(function (r) {
-        if (tab !== activeTab()) return;
+        if (tab !== activeTab() || tab.url !== url) return;
         finishResponse(tab, r);
       })
       .catch(function (err) {
-        if (tab !== activeTab()) return;
+        if (tab !== activeTab() || tab.url !== url) return;
         setStatus(true, "Unable to load this page", String((err && err.message) || err));
       });
   }
@@ -669,8 +747,19 @@
   // ---- messages from proxied frames --------------------------------------
   window.addEventListener("message", function (event) {
     var d = event.data;
-    if (!d || d.__pf !== 1) return;
     var source = event.source;
+    if (d && d.__csf === 1) {
+      if (d.type === "navigate" && d.url) {
+        var csfTarget = toUrl(d.url);
+        if (/^https?:/i.test(csfTarget) || (F && F.isViewSourceUrl(csfTarget))) {
+          var csfTab = tabForSource(source);
+          if (csfTab && csfTab.id !== activeId) activate(csfTab.id);
+          navigate(csfTarget);
+        }
+      }
+      return;
+    }
+    if (!d || d.__pf !== 1) return;
     function done(result, error, transfer) {
       var msg = { __pf: 1, type: "pf:reply", id: d.id, result: result };
       if (error) msg.error = String((error && error.message) || error);
@@ -684,9 +773,11 @@
       return;
     }
     if (d.type === "pf:nav") {
+      var nextUrl = toUrl(d.url);
+      if (!/^https?:/i.test(nextUrl) && !(F && F.isViewSourceUrl(nextUrl))) return;
       var sourceTab = tabForSource(source);
       if (sourceTab && sourceTab.id !== activeId) activate(sourceTab.id);
-      navigate(d.url);
+      navigate(nextUrl);
       return;
     }
     if (d.type === "pf:open") {
@@ -776,6 +867,22 @@
   });
 
   // ---- chrome -------------------------------------------------------------
+  var inspector = F && F.createInspector
+    ? F.createInspector({
+        getFrame: function () {
+          var t = activeTab();
+          return t ? t.iframe : null;
+        },
+        getUrl: function () {
+          var t = activeTab();
+          return t ? t.url : "";
+        },
+        navigate: function (url) { navigate(url); },
+        viewSource: toggleViewSource,
+        button: document.getElementById("sj-inspect"),
+      })
+    : null;
+
   function back() {
     var t = activeTab();
     if (!t || t.hpos <= 0) return;

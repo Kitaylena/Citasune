@@ -133,9 +133,9 @@
     }
     #sj-status.on { display: flex; }
     @font-face { font-family: Citasune; src: url('/style/Questrial-Regular.ttf') format('truetype'); font-display: swap; }
-    #sj-settings { min-width: 44px; min-height: 36px; }
-    #sj-settings svg { display: block; width: 18px; height: 18px; }
-    #sj-settings:focus-visible { outline: 2px solid #c6b8f5; outline-offset: 3px; }
+    #sj-settings, #sj-inspect { min-width: 44px; min-height: 36px; }
+    #sj-settings svg, #sj-inspect svg { display: block; width: 18px; height: 18px; }
+    #sj-settings:focus-visible, #sj-inspect:focus-visible { outline: 2px solid #c6b8f5; outline-offset: 3px; }
     #sj-bar { position: relative; }
     #sj-bar #sj-settings[aria-expanded="true"] { background: rgba(var(--accent-rgb, 231, 109, 44), 0.18); border-color: rgba(var(--accent-rgb, 231, 109, 44), 0.5); }
     #sj-transport-menu {
@@ -194,6 +194,7 @@
     }
   </style>
   <script src="/scripts/main/proxytransport.js?v=3"></script>
+  <script src="/scripts/main/proxyfeatures.js" defer></script>
   <script src="/vendor/mux.js" defer></script>
   <script src="/vendor/net.core.js" defer></script>
 </head>
@@ -208,6 +209,9 @@
     <form id="sj-addr">
       <input id="sj-addrinput" name="user" autocomplete="off" data-private spellcheck="false" placeholder="enter url or search…">
     </form>
+    <button id="sj-inspect" type="button" title="Inspect element (F12 / Ctrl+Shift+C)" aria-label="Inspect element" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3l5.5 17 2.4-6.6L19.5 11z"/><path d="M13 14l6 6"/></svg>
+    </button>
     <button id="sj-settings" type="button" title="Connection settings" aria-label="Connection settings" aria-haspopup="true" aria-expanded="false" aria-controls="sj-transport-menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="3" fill="currentColor" stroke="none"/></svg>
     </button>
