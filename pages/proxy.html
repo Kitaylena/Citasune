@@ -239,7 +239,10 @@
     #sj-transport-menu .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.9rem 0 0.6rem; }
     #sj-transport-menu .settings-row label { font-weight: 600; }
     #sj-transport-menu .settings-select { background: #1e2024; color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 6px 10px; font-family: inherit; font-size: inherit; cursor: pointer; }
+    #sj-transport-menu .settings-row .settings-select { max-width: 62%; min-width: 0; }
     #sj-transport-menu .settings-select option { background: #1e2024; color: #fff; }
+    #sj-transport-menu .settings-input { box-sizing: border-box; width: 100%; background: #1e2024; color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 8px 10px; font: inherit; }
+    #sj-transport-menu .settings-input:focus-visible { outline: 2px solid #c6b8f5; outline-offset: 2px; }
     #sj-transport-menu .settings-select:hover { border-color: rgba(var(--transport-accent), 0.5); }
     #sj-transport-menu .settings-select:focus-visible { outline: 2px solid #c6b8f5; outline-offset: 2px; }
     #sj-transport-menu .settings-select:disabled { opacity: 0.55; cursor: wait; }
@@ -275,7 +278,7 @@
       }
     }
   </style>
-  <script src="/scripts/main/proxytransport.js?v=3"></script>
+  <script src="/scripts/main/proxytransport.js?v=4"></script>
   <script src="/scripts/main/proxyfeatures.js" defer></script>
   <script src="/vendor/mux.js" defer></script>
   <script src="/vendor/net.core.js" defer></script>
@@ -311,6 +314,12 @@
         </select>
       </div>
       <p class="transport-hint">libcurl is the default; try Epoxy if a site has connection issues. Changing it reloads the active page. Automatic fallback stays on.</p>
+      <div class="settings-row">
+        <label for="sj-wisp-select">Wisp server</label>
+        <select id="sj-wisp-select" class="settings-select"></select>
+      </div>
+      <input id="sj-wisp-custom" class="settings-input" type="url" autocomplete="off" spellcheck="false" aria-label="Custom Wisp server URL" placeholder="wss://example.com/wisp/">
+      <p class="transport-hint">Changing the Wisp server reloads the active page. Automatic fallback stays on.</p>
       <p id="sj-transport-active" class="transport-active"></p>
       <p id="proxyTransportStatus" role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
@@ -326,6 +335,6 @@
   <script src="/scripts/main/proxywarm.js" defer></script>
   <script src="/scripts/main/bookmarks.js"></script>
   <script src="/scripts/main/proxybrowser.js" defer></script>
-  <script src="/scripts/main/proxytransport-ui.js?v=3" defer></script>
+  <script src="/scripts/main/proxytransport-ui.js?v=4" defer></script>
 </body>
 </html>
