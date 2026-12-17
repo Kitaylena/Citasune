@@ -24,6 +24,7 @@
   var FALLBACK_WISP = "wss://wisp.rhw.one/wisp/";
   var NEWTAB = "/pages/newtab.html";
   var DEFAULT_SEARCH = "https://duckduckgo.com/?q=%s";
+  var F = window.CSProxyFeatures;
 
   // servers to fall through when the configured one can't reach a site, ordered
   // most-reliable first so a dead primary lands on a working one quickly.
@@ -508,6 +509,10 @@
 
   function toUrl(q) {
     q = q.trim();
+    if (F && F.isViewSourceUrl(q)) {
+      var vs = F.canonicalViewSource(q);
+      if (vs) return vs;
+    }
     try { return new URL(q).toString(); } catch (e) {}
     if (/^[^\s.]+\.[^\s]+$/.test(q)) {
       try {
@@ -524,16 +529,152 @@
   var addBtn = document.getElementById("sj-newtab");
   var tabs = [], activeId = null, seq = 0;
 
+  function activeTab() {
+    return tabs.find(function (x) { return x.id === activeId; }) || null;
+  }
+
+  var inspector = F && F.createInspector
+    ? F.createInspector({
+        getFrame: function () {
+          var t = activeTab();
+          return t ? t.iframe : null;
+        },
+        getUrl: function () {
+          var t = activeTab();
+          return t ? t.url : "";
+        },
+        navigate: function (url) { navigate(url); },
+        viewSource: toggleViewSource,
+        button: document.getElementById("sj-inspect"),
+      })
+    : null;
+
   function goHome() { location.href = "/index.html"; }
 
   function withActive(fn) {
-    var t = tabs.find(function (x) { return x.id === activeId; });
+    var t = activeTab();
     if (t) fn(t);
+  }
+
+  function loadViewSource(tab, rawUrl) {
+    if (!F) {
+      tab.frame.go(rawUrl);
+      return;
+    }
+    var canonical = F.canonicalViewSource(rawUrl) || rawUrl;
+    var target = F.viewSourceTarget(canonical);
+    tab.isNew = false;
+    tab.url = canonical;
+    if (tab.id === activeId) elAddr.value = canonical;
+    recordHistory(tab, canonical);
+    if (!target || !F.isValidHttpUrl(target)) {
+      tab.iframe.srcdoc = F.renderSourceDocument({
+        url: target || "",
+        displayUrl: canonical,
+        error: "Unsupported view-source URL.",
+      });
+      updateMeta(tab);
+      if (tab.id === activeId) showStatus(false);
+      return;
+    }
+    if (tab.id === activeId) showStatus(true, "viewing source…", target);
+    var encoded = null;
+    try { encoded = scramjet.encodeUrl(target); } catch (e) {}
+    if (!encoded) {
+      tab.iframe.srcdoc = F.renderSourceDocument({
+        url: target,
+        displayUrl: canonical,
+        error: "Could not encode the page URL.",
+      });
+      updateMeta(tab);
+      if (tab.id === activeId) showStatus(false);
+      return;
+    }
+    fetch(encoded, { credentials: "omit" }).then(function (res) {
+      if (tab.url !== canonical) return;
+      var ct = res.headers.get("content-type") || "";
+      return res.arrayBuffer().then(function (buf) {
+        if (tab.url !== canonical) return;
+        if (res.status === 500 && buf.byteLength === 0) {
+          tab.iframe.srcdoc = F.renderSourceDocument({
+            url: target,
+            displayUrl: canonical,
+            error: "Unable to load page source (HTTP 500).",
+          });
+        } else {
+          tab.iframe.srcdoc = F.renderSourceDocument({
+            url: target,
+            displayUrl: canonical,
+            text: F.decodeText(buf, ct),
+            contentType: ct,
+            status: res.status,
+          });
+        }
+        updateMeta(tab);
+        if (tab.id === activeId) showStatus(false);
+      });
+    }).catch(function (err) {
+      if (tab.url !== canonical) return;
+      tab.iframe.srcdoc = F.renderSourceDocument({
+        url: target,
+        displayUrl: canonical,
+        error: String((err && err.message) || err),
+      });
+      updateMeta(tab);
+      if (tab.id === activeId) showStatus(false);
+    });
+  }
+
+  function loadTab(tab, url) {
+    if (F && F.isViewSourceUrl(url)) {
+      loadViewSource(tab, url);
+      return;
+    }
+    // srcdoc takes precedence over src, so clear any source viewer before
+    // asking the Scramjet frame to navigate normally.
+    if (tab.iframe.hasAttribute("srcdoc")) tab.iframe.removeAttribute("srcdoc");
+    tab.frame.go(url);
+  }
+
+  function navigateTab(tab, url) {
+    whenReady(function () { loadTab(tab, url); });
+  }
+
+  function reloadTab(tab) {
+    if (!tab) return;
+    if (F && F.isViewSourceUrl(tab.url)) {
+      whenReady(function () { loadViewSource(tab, tab.url); });
+    } else {
+      whenReady(function () { tab.frame.reload(); });
+    }
+  }
+
+  function toggleViewSource() {
+    if (!F) return;
+    var t = activeTab();
+    if (!t || !t.url) return;
+    if (F.isViewSourceUrl(t.url)) {
+      var target = F.viewSourceTarget(t.url);
+      if (target && F.isValidHttpUrl(target)) navigate(toUrl(target));
+      return;
+    }
+    if (/^https?:/i.test(t.url)) navigate(toUrl("view-source:" + t.url));
   }
 
   function onMessage(e) {
     if (e.origin !== location.origin) return;
     var d = e.data;
+    if (d && d.__csf === 1) {
+      if (d.type === "navigate" && d.url) {
+        var vsTarget = toUrl(d.url);
+        if (/^https?:/i.test(vsTarget) || (F && F.isViewSourceUrl(vsTarget))) {
+          var vsTab = tabs.find(function (x) { return x.iframe.contentWindow === e.source; }) || activeTab();
+          if (vsTab) activateTab(vsTab.id);
+          navigate(vsTarget);
+        }
+      }
+      return;
+    }
     if (!d || d.type !== "sj:navigate" || !d.value) return;
     var url = toUrl(d.value);
     var t = tabs.find(function (x) { return x.iframe.contentWindow === e.source; });
@@ -543,7 +684,7 @@
       t.tried = null;
       t.url = url;
       elAddr.value = url;
-      whenReady(function () { t.frame.go(url); });
+      navigateTab(t, url);
     } else {
       navigate(url);
     }
@@ -555,6 +696,7 @@
     var frame = scramjet.createFrame();
     var iframe = frame.frame;
     elViews.appendChild(iframe);
+    if (inspector) inspector.bindFrame(iframe);
 
     var tabEl = document.createElement("div");
     tabEl.className = "sj-tab";
@@ -599,7 +741,7 @@
 
     activateTab(id);
     if (isNew) iframe.src = NEWTAB;
-    else whenReady(function () { frame.go(url); });
+    else navigateTab(tab, url);
     return tab;
   }
 
@@ -610,8 +752,9 @@
       t.iframe.classList.toggle("active", on);
       t.tabEl.classList.toggle("active", on);
     });
-    var t = tabs.find(function (x) { return x.id === id; });
+    var t = activeTab();
     if (t) elAddr.value = t.isNew ? "" : t.url;
+    if (inspector) inspector.activateFrame(t ? t.iframe : null);
   }
 
   function closeTab(id) {
@@ -620,18 +763,22 @@
     var t = tabs.splice(i, 1)[0];
     t.iframe.remove();
     t.tabEl.remove();
-    if (!tabs.length) { goHome(); return; }
+    if (!tabs.length) {
+      if (inspector) inspector.activateFrame(null);
+      goHome();
+      return;
+    }
     if (activeId === id) activateTab(tabs[Math.max(0, i - 1)].id);
   }
 
   function navigate(url) {
-    var t = tabs.find(function (x) { return x.id === activeId; });
+    var t = activeTab();
     if (!t) { newTab(url); return; }
     t.isNew = false;
     t.tried = null;
     t.url = url;
     elAddr.value = url;
-    whenReady(function () { t.frame.go(url); });
+    navigateTab(t, url);
   }
 
   // scramjet serves its "Uh oh" error page on our own origin, so we can read the
@@ -709,7 +856,7 @@
             freshConn();
             continue;
           }
-          if (tab.id === activeId && tabs.indexOf(tab) !== -1 && tab.url === url) tab.frame.go(url);
+          if (tab.id === activeId && tabs.indexOf(tab) !== -1 && tab.url === url) loadTab(tab, url);
           return;
         }
       }
@@ -741,7 +888,7 @@
       t.isNew = false;
       t.url = t.history[t.hpos];
       elAddr.value = t.url;
-      whenReady(function () { t.frame.go(t.url); });
+      navigateTab(t, t.url);
     });
   }
 
@@ -753,7 +900,7 @@
       t.isNew = false;
       t.url = t.history[t.hpos];
       elAddr.value = t.url;
-      whenReady(function () { t.frame.go(t.url); });
+      navigateTab(t, t.url);
     });
   }
 
@@ -786,7 +933,7 @@
   document.getElementById("sj-back").addEventListener("click", back);
   document.getElementById("sj-fwd").addEventListener("click", forward);
   document.getElementById("sj-reload").addEventListener("click", function () {
-    withActive(function (t) { whenReady(function () { t.frame.reload(); }); });
+    withActive(function (t) { reloadTab(t); });
   });
   document.getElementById("sj-home").addEventListener("click", goHome);
   addBtn.addEventListener("click", function () { newTab(NEWTAB); });
@@ -825,7 +972,7 @@
       await useWisp(wispUrl(), value === "epoxy" ? EPOXY_TRANSPORT : TRANSPORT);
       tabs.forEach(function (tab) { tab.tried = null; });
       settle(true);
-      withActive(function (tab) { if (!tab.isNew && tab.url) tab.frame.go(tab.url); });
+      withActive(function (tab) { if (!tab.isNew && tab.url) loadTab(tab, tab.url); });
     } finally {
       switchingTransport = false;
     }
