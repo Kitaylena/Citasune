@@ -64,7 +64,7 @@ function normalizeWispServer(value) {
 
 async function setWispServer(value, feedback) {
   const status = feedback || document.getElementById("proxyTransportStatus");
-  let previous = null, stored = false;
+  let stored = false;
   try {
     const url = normalizeWispServer(value);
     const onProxyPage = !!document.getElementById("sj-transport-menu");
@@ -72,7 +72,6 @@ async function setWispServer(value, feedback) {
       throw new Error("The proxy is not ready. Reload this page, then try again.");
     }
     if (status) { status.dataset.state = "busy"; status.textContent = "Changing Wisp server…"; }
-    previous = localStorage.getItem("gnWisp");
     localStorage.setItem("gnWisp", url);
     stored = true;
     if (onProxyPage) {
@@ -82,16 +81,12 @@ async function setWispServer(value, feedback) {
     if (status) { status.dataset.state = "success"; status.textContent = "Wisp server saved. Automatic fallback stays on."; }
     return true;
   } catch (error) {
-    if (stored) {
-      try {
-        if (previous === null) localStorage.removeItem("gnWisp");
-        else localStorage.setItem("gnWisp", previous);
-      } catch (restoreError) { console.error("[proxy] could not restore Wisp preference:", restoreError); }
-    }
     console.error("[proxy] Wisp selection failed:", error);
     if (status) {
       status.dataset.state = "error";
-      status.textContent = "Wisp server was not changed. " + error.message;
+      status.textContent = stored
+        ? "Wisp preference saved, but the connection could not switch. Reload to retry. " + error.message
+        : "Wisp server was not changed. " + error.message;
     }
     return false;
   }
