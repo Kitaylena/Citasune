@@ -25,6 +25,7 @@
   var NEWTAB = "/pages/newtab.html";
   var DEFAULT_SEARCH = "https://duckduckgo.com/?q=%s";
   var F = window.CSProxyFeatures;
+  var bookmarks = window.CSBookmarks || null;
 
   // servers to fall through when the configured one can't reach a site, ordered
   // most-reliable first so a dead primary lands on a working one quickly.
@@ -562,6 +563,26 @@
       })
     : null;
 
+  if (bookmarks && bookmarks.attach) {
+    bookmarks.attach({
+      getUrl: function () {
+        var t = activeTab();
+        return t && !t.isNew ? t.url : "";
+      },
+      getTitle: function () {
+        var t = activeTab();
+        return t ? t.title || "" : "";
+      },
+      navigate: function (url) { navigate(url); },
+      openTab: function (url) { newTab(url); },
+    });
+  }
+
+  function syncBookmarks() {
+    if (!bookmarks || !bookmarks.refresh) return;
+    try { bookmarks.refresh(); } catch (e) {}
+  }
+
   function goHome() { location.href = "/index.html"; }
 
   function withActive(fn) {
@@ -578,7 +599,10 @@
     var target = F.viewSourceTarget(canonical);
     tab.isNew = false;
     tab.url = canonical;
-    if (tab.id === activeId) elAddr.value = canonical;
+    if (tab.id === activeId) {
+      elAddr.value = canonical;
+      syncBookmarks();
+    }
     recordHistory(tab, canonical);
     if (!target || !F.isValidHttpUrl(target)) {
       tab.iframe.srcdoc = F.renderSourceDocument({
@@ -768,6 +792,7 @@
     var t = activeTab();
     if (t) elAddr.value = t.isNew ? "" : t.url;
     if (inspector) inspector.activateFrame(t ? t.iframe : null);
+    syncBookmarks();
   }
 
   function closeTab(id) {
@@ -791,6 +816,7 @@
     t.tried = null;
     t.url = url;
     elAddr.value = url;
+    syncBookmarks();
     navigateTab(t, url);
   }
 
@@ -902,6 +928,7 @@
       t.url = t.history[t.hpos];
       elAddr.value = t.url;
       navigateTab(t, t.url);
+      syncBookmarks();
     });
   }
 
@@ -914,6 +941,7 @@
       t.url = t.history[t.hpos];
       elAddr.value = t.url;
       navigateTab(t, t.url);
+      syncBookmarks();
     });
   }
 
@@ -941,6 +969,7 @@
     } else {
       tab.favicon.style.display = "none";
     }
+    syncBookmarks();
   }
 
   document.getElementById("sj-back").addEventListener("click", back);

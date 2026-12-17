@@ -6,15 +6,20 @@
   <title>Citasune Proxy</title>
   <link rel="icon" type="image/png" href="/assets/imageassets/CitasuneIcon.png">
   <style>
+    @font-face { font-family: 'Inter'; src: url('/style/fonts/inter-latin.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Space Grotesk'; src: url('/style/fonts/space-grotesk-latin.woff2') format('woff2'); font-weight: 300 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'JetBrains Mono'; src: url('/style/fonts/jetbrains-mono-latin.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
     body {
       background: #0b0c0d;
       color: #eee;
-      font: 14px system-ui, sans-serif;
+      font: 14px 'Inter', system-ui, sans-serif;
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
     #sj-tabs {
       display: flex;
@@ -85,11 +90,86 @@
       border: 1px solid #3a3c40;
       border-radius: 6px;
       padding: 5px 10px;
-      font: 14px system-ui, sans-serif;
+      font: 14px 'Inter', system-ui, sans-serif;
       line-height: 1;
     }
     #sj-bar button:hover { background: #34363a; }
+    #sj-bar button:disabled { opacity: 0.45; cursor: default; }
     #sj-bar button img { width: 16px; height: 16px; object-fit: contain; display: block; }
+    #sj-bookmarks {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 0 0 auto;
+      min-height: 32px;
+      padding: 4px 10px;
+      background: #191a1c;
+      border-bottom: 1px solid #26282b;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+    }
+    #sj-bookmarks::-webkit-scrollbar { height: 0; }
+    #sj-bookmarks .sj-bm-list { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1 1 auto; }
+    #sj-bookmarks .sj-bm-item { display: flex; align-items: center; flex: 0 0 auto; border-radius: 6px; }
+    #sj-bookmarks .sj-bm-item:hover { background: #2a2c2f; }
+    #sj-bookmarks .sj-bm-link {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 170px;
+      padding: 3px 7px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #cfd2d5;
+      font: 12px/1.4 'Inter', system-ui, sans-serif;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #sj-bookmarks .sj-bm-link:hover { color: #fff; }
+    #sj-bookmarks .sj-bm-fav {
+      flex: 0 0 14px;
+      width: 14px;
+      height: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    #sj-bookmarks .sj-bm-fav img { width: 14px; height: 14px; object-fit: contain; display: block; }
+    #sj-bookmarks .sj-bm-fallback {
+      width: 14px;
+      height: 14px;
+      align-items: center;
+      justify-content: center;
+      font: 700 9px/1 'Inter', system-ui, sans-serif;
+      color: #9aa0a6;
+    }
+    #sj-bookmarks .sj-bm-name { overflow: hidden; text-overflow: ellipsis; }
+    #sj-bookmarks .sj-bm-remove {
+      flex: 0 0 auto;
+      width: 16px;
+      height: 16px;
+      margin-right: 2px;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: #80868b;
+      font: 12px/1 'Inter', system-ui, sans-serif;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+    #sj-bookmarks .sj-bm-item:hover .sj-bm-remove,
+    #sj-bookmarks .sj-bm-item:focus-within .sj-bm-remove { opacity: 1; }
+    #sj-bookmarks .sj-bm-remove:hover { background: #444; color: #fff; }
+    #sj-bookmarks .sj-bm-empty { color: #73787d; font: italic 11px 'Inter', system-ui, sans-serif; padding: 1px 4px; }
     #sj-addr { flex: 1; display: flex; margin: 0; }
     #sj-addr input {
       width: 100%;
@@ -98,7 +178,7 @@
       border: 1px solid #333;
       border-radius: 8px;
       padding: 6px 12px;
-      font: 13px system-ui, sans-serif;
+      font: 13px 'Inter', system-ui, sans-serif;
       outline: none;
     }
     #sj-addr input:focus { border-color: #555; }
@@ -126,16 +206,18 @@
       text-align: center;
       background: rgba(11, 12, 13, 0.92);
       color: #fff;
+      font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
       font-size: 1.3rem;
       font-weight: 600;
       letter-spacing: 1px;
       animation: sj-glow 1.4s ease-in-out infinite;
     }
     #sj-status.on { display: flex; }
-    @font-face { font-family: Citasune; src: url('/style/Questrial-Regular.ttf') format('truetype'); font-display: swap; }
-    #sj-settings, #sj-inspect { min-width: 44px; min-height: 36px; }
-    #sj-settings svg, #sj-inspect svg { display: block; width: 18px; height: 18px; }
-    #sj-settings:focus-visible, #sj-inspect:focus-visible { outline: 2px solid #c6b8f5; outline-offset: 3px; }
+    #sj-settings, #sj-inspect, #sj-bookmark { min-width: 44px; min-height: 36px; }
+    #sj-settings svg, #sj-inspect svg, #sj-bookmark svg { display: block; width: 18px; height: 18px; }
+    #sj-settings:focus-visible, #sj-inspect:focus-visible, #sj-bookmark:focus-visible { outline: 2px solid #c6b8f5; outline-offset: 3px; }
+    #sj-bookmark.cs-bm-on { background: rgba(255, 209, 102, 0.14); border-color: rgba(255, 209, 102, 0.45); color: #ffd166; }
+    #sj-bookmark.cs-bm-on svg { fill: currentColor; }
     #sj-bar { position: relative; }
     #sj-bar #sj-settings[aria-expanded="true"] { background: rgba(var(--accent-rgb, 231, 109, 44), 0.18); border-color: rgba(var(--accent-rgb, 231, 109, 44), 0.5); }
     #sj-transport-menu {
@@ -147,13 +229,13 @@
       background: #141416; color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-      font: 14px/1.5 system-ui, sans-serif;
+      font: 14px/1.5 'Inter', system-ui, sans-serif;
       transform-origin: top right;
       animation: transport-menu-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     }
     #sj-transport-menu[hidden] { display: none; }
     @keyframes transport-menu-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
-    #sj-transport-title { font-size: 0.95rem; font-weight: 600; color: var(--transport-muted); border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 0.3rem; }
+    #sj-transport-title { font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif; font-size: 0.95rem; font-weight: 600; color: var(--transport-muted); border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 0.3rem; }
     #sj-transport-menu .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.9rem 0 0.6rem; }
     #sj-transport-menu .settings-row label { font-weight: 600; }
     #sj-transport-menu .settings-select { background: #1e2024; color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 6px 10px; font-family: inherit; font-size: inherit; cursor: pointer; }
@@ -181,7 +263,7 @@
       font-weight: 500;
       letter-spacing: 0.5px;
       color: #9aa;
-      font-family: ui-monospace, monospace;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
     }
     @keyframes sj-glow {
       0%, 100% { opacity: 0.65; text-shadow: 0 0 6px rgba(250, 250, 250, 0.35); }
@@ -209,6 +291,9 @@
     <form id="sj-addr">
       <input id="sj-addrinput" name="user" autocomplete="off" data-private spellcheck="false" placeholder="enter url or search…">
     </form>
+    <button id="sj-bookmark" type="button" title="Bookmark this page" aria-label="Bookmark this page" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg>
+    </button>
     <button id="sj-inspect" type="button" title="Inspect element (F12 / Ctrl+Shift+C)" aria-label="Inspect element" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3l5.5 17 2.4-6.6L19.5 11z"/><path d="M13 14l6 6"/></svg>
     </button>
@@ -230,12 +315,16 @@
       <p id="proxyTransportStatus" role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
   </div>
+  <div id="sj-bookmarks" aria-label="Bookmarks">
+    <div class="sj-bm-list" role="list"></div>
+  </div>
   <div id="sj-views">
     <div id="sj-status">connecting…</div>
   </div>
   <script src="/scripts/main/privacyshield.js"></script>
   <script src="/scripts/main/main.js" defer></script>
   <script src="/scripts/main/proxywarm.js" defer></script>
+  <script src="/scripts/main/bookmarks.js"></script>
   <script src="/scripts/main/proxybrowser.js" defer></script>
   <script src="/scripts/main/proxytransport-ui.js?v=3" defer></script>
 </body>
