@@ -138,6 +138,87 @@
     }
   }
 
+  function decodeFilenameStar(value) {
+    var m = String(value || "").trim().match(/^([^']*)'[^']*'(.*)$/);
+    var charset = m ? m[1].toLowerCase() : "utf-8";
+    var encoded = m ? m[2] : String(value || "").trim();
+    var bytes = encoded.replace(/%([0-9a-f]{2})/gi, function (_, hex) {
+      return String.fromCharCode(parseInt(hex, 16));
+    });
+    try {
+      var arr = new Uint8Array(bytes.length);
+      for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+      return new TextDecoder(charset || "utf-8").decode(arr);
+    } catch (e) {
+      try {
+        return decodeURIComponent(encoded);
+      } catch (err) {
+        return encoded;
+      }
+    }
+  }
+
+  function parseContentDisposition(value) {
+    var out = { attachment: false, filename: "" };
+    if (!value) return out;
+    value = String(value);
+    out.attachment = /^\s*attachment\b/i.test(value);
+    var star = value.match(/(?:^|;)\s*filename\*\s*=\s*([^;]+)/i);
+    if (star) out.filename = decodeFilenameStar(star[1]);
+    if (!out.filename) {
+      var plain = value.match(/(?:^|;)\s*filename\s*=\s*(?:"((?:\\.|[^"])*)"|([^;]+))/i);
+      if (plain) {
+        out.filename = plain[1] != null
+          ? plain[1].replace(/\\(.)/g, "$1")
+          : plain[2].trim();
+      }
+    }
+    return out;
+  }
+
+  function filenameFromUrl(url) {
+    try {
+      var parts = new URL(url).pathname.split("/").filter(Boolean);
+      return decodeURIComponent(parts[parts.length - 1] || "");
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function safeFilename(name, fallbackUrl) {
+    if (!name && fallbackUrl) name = filenameFromUrl(fallbackUrl);
+    name = String(name || "download")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .replace(/[\\/:*?"<>|]/g, "_")
+      .trim();
+    return name || "download";
+  }
+
+  function saveBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = safeFilename(filename);
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
+  function responseBlob(res) {
+    var type = hget(res.headers, "content-type") || "application/octet-stream";
+    return new Blob([res.body], { type: type });
+  }
+
+  function saveResponse(res, url, explicitName) {
+    var disp = parseContentDisposition(hget(res.headers, "content-disposition"));
+    var filename = safeFilename(explicitName || disp.filename, url);
+    saveBlob(responseBlob(res), filename);
+    return filename;
+  }
+
   function setStatus(on, message, sub) {
     if (!statusEl) return;
     statusEl.textContent = "";
@@ -386,7 +467,9 @@
       var href = a.getAttribute("href");
       if (!href || href.charAt(0) === "#" || /^(?:mailto|tel|javascript):/i.test(href)) return;
       try {
-        a.setAttribute("data-sf-href", new URL(href, baseUrl).href);
+        var abs = new URL(href, baseUrl).href;
+        if (!/^https?:/i.test(abs)) return; // keep blob:/data: downloads native
+        a.setAttribute("data-sf-href", abs);
         a.setAttribute("href", "#");
       } catch (e) {}
     });
@@ -447,7 +530,7 @@
     "var NativeXHR=window.XMLHttpRequest;",
     "function SFXHR(){var self=this;this.readyState=0;this.status=0;this.statusText='';this.response='';this.responseText='';this.responseType='';this.onload=null;this.onerror=null;this.onreadystatechange=null;this._h={};this.open=function(m,u){self._m=m;self._u=u};this.setRequestHeader=function(k,v){self._h[k]=v};this.getResponseHeader=function(k){return self._rh?(self._rh[String(k).toLowerCase()]||null):null};this.getAllResponseHeaders=function(){var s='';if(self._rh)for(var k in self._rh)s+=k+': '+self._rh[k]+'\\r\\n';return s};this.send=function(body){var abs;try{abs=new URL(self._u,document.baseURI).href}catch(e){abs=self._u}if(!/^https?:/i.test(abs)){var x=new NativeXHR();x.open(self._m,self._u,true);for(var h in self._h)x.setRequestHeader(h,self._h[h]);x.onload=function(){self.status=x.status;self.statusText=x.statusText;self.response=x.response;self.responseText=x.responseText;self.readyState=4;self.onreadystatechange&&self.onreadystatechange();self.onload&&self.onload()};x.onerror=function(e){self.onerror&&self.onerror(e)};x.send(body);return}bodyBytes(body).then(function(pair){return call('pf:fetch',{url:abs,method:(self._m||'GET').toUpperCase(),headers:self._h,body:pair[0],contentType:pair[1]})}).then(function(r){self.status=r.status;self.statusText=r.statusText;self._rh={};for(var k in r.headers)self._rh[k.toLowerCase()]=r.headers[k];return r.body}).then(function(b){if(self.responseType==='arraybuffer')self.response=b;else if(self.responseType==='blob')self.response=new Blob([b]);else{self.responseText=new TextDecoder().decode(new Uint8Array(b));self.response=self.responseText}self.readyState=4;self.onreadystatechange&&self.onreadystatechange();self.onload&&self.onload()}).catch(function(e){self.status=0;self.onerror&&self.onerror(e)})}}",
     "window.XMLHttpRequest=SFXHR;",
-    "document.addEventListener('click',function(e){var el=e.target;while(el&&el.nodeType===1&&el.tagName!=='A')el=el.parentNode;if(!el||el.tagName!=='A')return;var href=el.getAttribute('data-sf-href')||el.getAttribute('href');if(!href||href.charAt(0)==='#')return;var abs;try{abs=new URL(href,document.baseURI).href}catch(x){return}if(!/^https?:/i.test(abs))return;e.preventDefault();if(el.target==='_blank')parent.postMessage({__pf:1,type:'pf:open',url:abs},'*');else parent.postMessage({__pf:1,type:'pf:nav',url:abs},'*')},true);",
+    "document.addEventListener('click',function(e){var el=e.target;while(el&&el.nodeType===1&&el.tagName!=='A')el=el.parentNode;if(!el||el.tagName!=='A')return;var href=el.getAttribute('data-sf-href')||el.getAttribute('href');if(!href||href.charAt(0)==='#')return;var abs;try{abs=new URL(href,document.baseURI).href}catch(x){return}if(!/^https?:/i.test(abs))return;e.preventDefault();if(el.hasAttribute('download')){parent.postMessage({__pf:1,type:'pf:download',url:abs,filename:el.getAttribute('download')||''},'*');return}if(el.target==='_blank')parent.postMessage({__pf:1,type:'pf:open',url:abs},'*');else parent.postMessage({__pf:1,type:'pf:nav',url:abs},'*')},true);",
     "document.addEventListener('submit',function(e){var f=e.target;if(!f||f.tagName!=='FORM')return;var action=f.getAttribute('data-sf-action')||document.baseURI;var method=(f.getAttribute('data-sf-method')||'GET').toUpperCase();e.preventDefault();var fd=new FormData(f);if(method==='GET'){var u=new URL(action);fd.forEach(function(v,k){u.searchParams.append(k,v)});parent.postMessage({__pf:1,type:'pf:nav',url:u.href},'*');return}var req=new Request('',{method:'POST',body:fd,duplex:'half'});var ct=req.headers.get('content-type');req.arrayBuffer().then(function(b){parent.postMessage({__pf:1,type:'pf:form',url:action,method:method,body:b,contentType:ct},'*',[b])})},true);",
     "var nativeOpen=window.open;window.open=function(u){if(!u)return nativeOpen.apply(window,arguments);var abs;try{abs=new URL(u,document.baseURI).href}catch(e){return nativeOpen.apply(window,arguments)};if(/^https?:/i.test(abs)){parent.postMessage({__pf:1,type:'pf:open',url:abs},'*');return null}return nativeOpen.apply(window,arguments)};",
     "function hookHistory(name){var orig=history[name];history[name]=function(s,t,u){try{if(u){var abs=new URL(u,document.baseURI).href;parent.postMessage({__pf:1,type:'pf:history',url:abs},'*')}}catch(e){}return orig.apply(history,arguments)}}hookHistory('pushState');hookHistory('replaceState');",
@@ -464,27 +547,81 @@
   ].join("\n");
 
   // ---- tab loading --------------------------------------------------------
-  function renderBytes(tab, res, url, contentType) {
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function renderBytes(tab, res, url, contentType, disposition) {
     var type = contentType || "application/octet-stream";
-    var blob = new Blob([res.body], { type: type });
+    var blob = responseBlob(res);
     var objectUrl = URL.createObjectURL(blob);
+    var downloadName = safeFilename(disposition && disposition.filename, url);
     var body;
-    if (/^image\//i.test(type)) body = '<img src="' + objectUrl + '" style="max-width:100%;height:auto;display:block;margin:0 auto">';
-    else if (/^text\/|json|xml|javascript/i.test(type))
-      body = '<pre style="white-space:pre-wrap;word-break:break-word;padding:1.2rem;font:12px/1.5 ui-monospace,monospace;color:#ddd">' +
-        String(new TextDecoder().decode(new Uint8Array(res.body))).replace(/[&<>]/g, function (c) {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c];
-        }) +
+    var autoDownload = false;
+    if (disposition && disposition.attachment) {
+      autoDownload = true;
+      body =
+        '<p style="padding:2rem;color:#ddd">' +
+        escapeHtml(downloadName) +
+        ' — <a style="color:#9cf" href="' +
+        objectUrl +
+        '" download="' +
+        escapeHtml(downloadName) +
+        '">download</a></p>';
+    } else if (/^image\//i.test(type)) {
+      body = '<img src="' + objectUrl + '" style="max-width:100%;height:auto;display:block;margin:0 auto">';
+    } else if (/^text\/|json|xml|javascript/i.test(type)) {
+      body =
+        '<pre style="white-space:pre-wrap;word-break:break-word;padding:1.2rem;font:12px/1.5 ui-monospace,monospace;color:#ddd">' +
+        escapeHtml(new TextDecoder().decode(new Uint8Array(res.body))) +
         "</pre>";
-    else body = '<p style="padding:2rem;color:#ddd">' + type + " — <a style=\"color:#9cf\" href=\"" + objectUrl + '" download>download</a></p>';
+    } else {
+      autoDownload = true;
+      body =
+        '<p style="padding:2rem;color:#ddd">' +
+        escapeHtml(type) +
+        ' — <a style="color:#9cf" href="' +
+        objectUrl +
+        '" download="' +
+        escapeHtml(downloadName) +
+        '">download</a></p>';
+    }
     tab.iframe.srcdoc =
-      '<!doctype html><html><head><meta charset="utf-8"><base href="' + url + '"><style>html,body{margin:0;background:#fff}</style></head><body>' +
+      '<!doctype html><html><head><meta charset="utf-8"><base href="' +
+      escapeHtml(url) +
+      '"><style>html,body{margin:0;background:#fff}</style></head><body>' +
       body +
       "</body></html>";
     tab.url = url;
     recordHistory(tab, url);
     setAddr(url);
     setStatus(false);
+    if (autoDownload) saveBlob(blob, downloadName);
+  }
+
+  function finishResponse(tab, r) {
+    var ct = hget(r.res.headers, "content-type");
+    var disp = parseContentDisposition(hget(r.res.headers, "content-disposition"));
+    tab.url = r.url;
+    setAddr(r.url);
+    recordHistory(tab, r.url);
+    if (disp.attachment) {
+      renderBytes(tab, r.res, r.url, ct, disp);
+      return;
+    }
+    var text = null;
+    if (!ct || /html|xhtml/i.test(ct)) {
+      text = decode(r.res);
+      if (!ct && !/^\s*(?:<!doctype|<html)/i.test(text)) text = null;
+    }
+    if (text != null) {
+      tab.iframe.srcdoc = rewriteDoc(text, r.url);
+      setStatus(false);
+    } else {
+      renderBytes(tab, r.res, r.url, ct, disp);
+    }
   }
 
   function load(tab, url) {
@@ -492,21 +629,7 @@
     follow(url, { method: "GET" })
       .then(function (r) {
         if (tab !== activeTab()) return;
-        var ct = hget(r.res.headers, "content-type");
-        var text = null;
-        if (!ct || /html|xhtml/i.test(ct)) {
-          text = decode(r.res);
-          if (!ct && !/^\s*(?:<!doctype|<html)/i.test(text)) text = null;
-        }
-        tab.url = r.url;
-        setAddr(r.url);
-        recordHistory(tab, r.url);
-        if (text != null) {
-          tab.iframe.srcdoc = rewriteDoc(text, r.url);
-          setStatus(false);
-        } else {
-          renderBytes(tab, r.res, r.url, ct);
-        }
+        finishResponse(tab, r);
       })
       .catch(function (err) {
         if (tab !== activeTab()) return;
@@ -536,17 +659,7 @@
     })
       .then(function (r) {
         if (tab !== activeTab()) return;
-        var ct = hget(r.res.headers, "content-type");
-        var text = !ct || /html|xhtml/i.test(ct) ? decode(r.res) : null;
-        tab.url = r.url;
-        setAddr(r.url);
-        recordHistory(tab, r.url);
-        if (text != null) {
-          tab.iframe.srcdoc = rewriteDoc(text, r.url);
-          setStatus(false);
-        } else {
-          renderBytes(tab, r.res, r.url, ct);
-        }
+        finishResponse(tab, r);
       })
       .catch(function (err) {
         setStatus(true, "Unable to submit", String((err && err.message) || err));
@@ -604,6 +717,18 @@
     if (d.type === "pf:form") {
       var tab = tabForSource(source) || activeTab();
       if (tab) submitForm(tab, d);
+      return;
+    }
+    if (d.type === "pf:download") {
+      follow(d.url, { method: "GET" }).then(
+        function (r) {
+          var filename = saveResponse(r.res, r.url, d.filename);
+          done({ filename: filename });
+        },
+        function (err) {
+          done(null, err);
+        }
+      );
       return;
     }
 
