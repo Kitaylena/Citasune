@@ -576,6 +576,7 @@ function main() {
 
   const shell = fs.readFileSync(path.join(RUNTIME, "shell.js"), "utf8");
   const shim = fs.readFileSync(path.join(RUNTIME, "frame-shim.js"), "utf8");
+  const splashFont = dataUrl("style/Questrial-Regular.ttf", read("style/Questrial-Regular.ttf"));
 
   if (CHECK) {
     if (!core.size) fail("core bundle is empty");
@@ -592,7 +593,8 @@ function main() {
 <style>
 html,body{margin:0;padding:0;height:100%;background:#0b0c0d;overflow:hidden}
 #sf-frame{display:block;border:0;width:100%;height:100%;background:#0b0c0d}
-#sf-splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#eee;font:600 14px system-ui,sans-serif;letter-spacing:.18em;text-transform:lowercase;background:#0b0c0d;z-index:2;transition:opacity .25s ease}
+@font-face{font-family:'thenormalfontorsmth';src:url('${splashFont}') format('truetype');font-weight:normal;font-style:normal}
+#sf-splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#eee;font:600 14px 'thenormalfontorsmth',sans-serif;letter-spacing:.18em;text-transform:lowercase;background:#0b0c0d;z-index:2;transition:opacity .25s ease}
 #sf-splash.gone{opacity:0;pointer-events:none}
 #sf-boot-error{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:2rem;color:#ffb8b0;background:#0b0c0d;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;z-index:3}
 </style>

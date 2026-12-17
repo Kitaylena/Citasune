@@ -51,8 +51,8 @@
 */
 :root {
     --accent-rgb: 255, 255, 255;
-    --font-ui: 'Inter', 'thenormalfontorsmth', system-ui, sans-serif;
-    --font-display: 'Space Grotesk', 'Inter', 'thenormalfontorsmth', sans-serif;
+    --font-ui: 'thenormalfontorsmth', sans-serif;
+    --font-display: var(--app-font);
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --app-font: var(--font-ui);
     --bg: #070c08;

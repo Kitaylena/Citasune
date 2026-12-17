@@ -1020,10 +1020,25 @@
     }
   };
 
+  window.__setProxyWisp = async function (url) {
+    if (switchingTransport) throw new Error("A transport retry is in progress. Please try again shortly.");
+    switchingTransport = true;
+    try {
+      await sjReady;
+      await wispReady.catch(function () {});
+      await useWisp(url, currentTransport);
+      tabs.forEach(function (tab) { tab.tried = null; });
+      settle(true);
+      withActive(function (tab) { if (!tab.isNew && tab.url) loadTab(tab, tab.url); });
+    } finally {
+      switchingTransport = false;
+    }
+  };
   window.__setWisp = function (url) {
-    if (!url) return;
-    try { sessionStorage.removeItem("gnWispActive"); } catch (e) {}
-    useWisp(url).then(null, function () {});
+    return window.__setProxyWisp(url).catch(function (error) {
+      console.warn("[proxy] Wisp selection failed:", error);
+      return false;
+    });
   };
 
   // teardown recovery isn't always announced — a SharedWorker restart can be
