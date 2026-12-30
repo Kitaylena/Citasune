@@ -401,12 +401,20 @@ function processPage(pagePath) {
   );
 
   // The single-file proxy replaces scramjet + bare-mux + the service worker.
+  // Match the final </body> only: earlier occurrences can live inside inlined
+  // script strings (e.g. proxyfeatures.js builds view-source documents).
   if (pagePath === "/pages/proxy.html") {
     const sfproxy = fs.readFileSync(path.join(ROOT, "scripts/main/sfproxy.js"), "utf8");
-    html = html.replace(
-      /<\/body>/i,
-      "<script>\n" + sfproxy.replace(/<\/script/gi, "<\\/script") + "\n</script>\n</body>"
-    );
+    const tag = "<script>\n" + sfproxy.replace(/<\/script/gi, "<\\/script") + "\n</script>\n";
+    const bodyRe = /<\/body>/gi;
+    let lastBody = null;
+    let bodyMatch;
+    while ((bodyMatch = bodyRe.exec(html))) lastBody = bodyMatch;
+    if (lastBody) {
+      html = html.slice(0, lastBody.index) + tag + html.slice(lastBody.index);
+    } else {
+      html += tag;
+    }
   }
 
   return html;

@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -93,6 +94,61 @@ for (const [name, b64] of bundles) {
   }
   notes.push(`bundle ${name}: ${files} files, ${(bytes / 1024 / 1024).toFixed(2)} MB raw`);
 }
+
+// Every embedded page's inline scripts must parse as JavaScript. A premature
+// </body> or </script> splice silently breaks the whole proxy page otherwise.
+const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+const coreBundle = bundles.has("core")
+  ? JSON.parse(
+      zlib
+        .gunzipSync(Buffer.from(bundles.get("core"), "base64"))
+        .toString("utf8")
+    )
+  : {};
+
+function decodeEmbedded(item) {
+  const raw = Buffer.from(item.d, "base64");
+  return (item.e === "gz" ? zlib.gunzipSync(raw) : raw).toString("utf8");
+}
+
+let checkedScripts = 0;
+for (const [p, item] of Object.entries(coreBundle)) {
+  if (!p.endsWith(".html")) continue;
+  const pageHtml = decodeEmbedded(item);
+  const tagRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let tag;
+  let idx = 0;
+  while ((tag = tagRe.exec(pageHtml))) {
+    idx++;
+    const attrs = tag[1] || "";
+    if (/\bsrc\s*=/i.test(attrs)) continue;
+    const type = (attrs.match(/\btype\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
+    if (type && !/^(?:module|text\/javascript|application\/javascript)$/i.test(type)) continue;
+    const src = tag[2];
+    if (!src.trim()) continue;
+    try {
+      new vm.Script(src, { filename: `${p}#script${idx}` });
+      checkedScripts++;
+    } catch (e) {
+      fail(`${p}: inline script ${idx} does not parse: ${e.message}`);
+    }
+  }
+  if (p === "/pages/proxy.html") {
+    for (const needle of [
+      "window.CSProxyFeatures",
+      "Single-file proxy. Replaces scramjet",
+      "window.__sf\n      .proxyFetch",
+    ]) {
+      if (!pageHtml.includes(needle)) fail(`${p}: missing single-file proxy piece ${JSON.stringify(needle)}`);
+    }
+    const tailEnd = pageHtml.lastIndexOf("</body>");
+    if (tailEnd < 0 || !/<\/html>\s*$/.test(pageHtml.slice(tailEnd))) {
+      fail(`${p}: final </body> is not at the end of the document`);
+    }
+  }
+}
+if (!checkedScripts) fail("no inline page scripts were checked");
+else notes.push(`${checkedScripts} inline page scripts parse`);
 
 // external subresources in markup
 const externalTag = /<(?:script|img|link|iframe|source|audio|video)\b[^>]*\b(?:src|href)\s*=\s*["'](https?:)?\/\//gi;
